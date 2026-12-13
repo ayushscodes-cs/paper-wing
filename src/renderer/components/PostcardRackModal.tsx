@@ -1,0 +1,92 @@
+import React, { useEffect, useState } from 'react';
+import type { SavedPostcard } from '../../shared/types';
+
+interface PostcardRackModalProps {
+  onClose: () => void;
+  onDataWiped: () => void;
+}
+
+export const PostcardRackModal: React.FC<PostcardRackModalProps> = ({ onClose, onDataWiped }) => {
+  const [cards, setCards] = useState<SavedPostcard[]>([]);
+  const [confirmWipe, setConfirmWipe] = useState(false);
+
+  const load = async () => {
+    const list = await window.paperWing.listPostcards();
+    setCards(list);
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const handleDeleteOne = async (id: string) => {
+    await window.paperWing.deletePostcard(id);
+    await load();
+  };
+
+  const handleWipeAll = async () => {
+    await window.paperWing.deleteAllLocalData();
+    setCards([]);
+    setConfirmWipe(false);
+    onDataWiped();
+  };
+
+  return (
+    <div className="welcome-overlay" style={{ zIndex: 20 }}>
+      <div className="rack-modal">
+        <div className="rack-head">
+          <div>
+            <span className="eyebrow-dark">LOCAL KEEPSAKE GALLERY</span>
+            <h2>Postcard Rack ({cards.length})</h2>
+          </div>
+          <button type="button" className="btn-secondary" onClick={onClose}>
+            Close
+          </button>
+        </div>
+
+        {cards.length === 0 ? (
+          <p className="welcome-lead" style={{ marginTop: 12 }}>
+            No postcards kept yet. Complete a flight and choose <strong>Keep on Postcard Rack</strong> to save your
+            breath-path ribbon locally on this computer.
+          </p>
+        ) : (
+          <div className="rack-grid">
+            {cards.map((c) => (
+              <div key={c.id} className="rack-item">
+                <img src={c.pngDataUrl} alt={`Flight postcard from ${c.createdIso}`} />
+                <div className="rack-meta">
+                  <span>
+                    {c.durationSec}s · {c.breaths} breaths · {c.lanternsLit} lanterns
+                  </span>
+                  <button type="button" className="rack-del" onClick={() => handleDeleteOne(c.id)}>
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="rack-footer">
+          {!confirmWipe ? (
+            <button type="button" className="btn-secondary" onClick={() => setConfirmWipe(true)}>
+              Delete All Local Data (Postcards &amp; Saved Keychain Key)
+            </button>
+          ) : (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12.5, color: '#8f2929' }}>
+                Erase all saved postcards and any app-stored keychain key? (Your .env file is untouched.)
+              </span>
+              <button type="button" className="btn-stop" onClick={handleWipeAll}>
+                Yes, Delete Everything
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => setConfirmWipe(false)}>
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

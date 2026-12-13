@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-electron/
+release/
+out/
+.env
+.env.local
+*.log
+.DS_Store
+Thumbs.db
+probe-recordings/

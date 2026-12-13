@@ -1,0 +1,253 @@
+import React, { useEffect, useRef, useState } from 'react';
+import type { FlightPathPoint } from '../../core/flightEngine';
+import type { SavedPostcard, SkyTheme } from '../../shared/types';
+
+interface FlightPostcardModalProps {
+  pathPoints: FlightPathPoint[];
+  durationSec: number;
+  breaths: number;
+  lanternsLit: number;
+  modeLabel: string;
+  skyTheme: SkyTheme;
+  onKeep: (card: SavedPostcard) => Promise<void>;
+  onClose: () => void;
+}
+
+/**
+ * Renders a tactile cream-paper Flight Postcard whose golden horizon ribbon
+ * is literally your real breath-altitude path across the twilight canyon.
+ * Intentionally omits pulse or medical numbers.
+ */
+export const FlightPostcardModal: React.FC<FlightPostcardModalProps> = ({
+  pathPoints,
+  durationSec,
+  breaths,
+  lanternsLit,
+  modeLabel,
+  skyTheme,
+  onKeep,
+  onClose,
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [pngUrl, setPngUrl] = useState<string>('');
+  const [kept, setKept] = useState(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const W = 1200;
+    const H = 760;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // 1. Cream paper border
+    ctx.fillStyle = '#f6efe4';
+    ctx.fillRect(0, 0, W, H);
+
+    const pad = 44;
+    const artW = W - pad * 2;
+    const artH = 510;
+
+    // 2. Sky gradient matching the active Day / Dusk / Moonlit Night atmosphere
+    const sky = ctx.createLinearGradient(0, pad, 0, pad + artH);
+    if (skyTheme === 'day') {
+      sky.addColorStop(0, '#3874b4');
+      sky.addColorStop(0.5, '#8bb9dc');
+      sky.addColorStop(1, '#f6e6c4');
+    } else if (skyTheme === 'night') {
+      sky.addColorStop(0, '#060918');
+      sky.addColorStop(0.5, '#111c3a');
+      sky.addColorStop(1, '#2c4368');
+    } else {
+      sky.addColorStop(0, '#191936');
+      sky.addColorStop(0.45, '#543354');
+      sky.addColorStop(0.84, '#d97b4a');
+      sky.addColorStop(1, '#f4b577');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(pad, pad, artW, artH);
+
+    // Sun or silver moon
+    const sunX = W * 0.5;
+    const sunY = pad + artH * (skyTheme === 'dusk' ? 0.72 : 0.42);
+    const sunGrad = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 165);
+    if (skyTheme === 'night') {
+      sunGrad.addColorStop(0, 'rgba(240, 248, 255, 0.96)');
+      sunGrad.addColorStop(0.32, 'rgba(170, 206, 255, 0.42)');
+      sunGrad.addColorStop(1, 'rgba(120, 170, 240, 0)');
+    } else {
+      sunGrad.addColorStop(0, 'rgba(255, 246, 224, 0.96)');
+      sunGrad.addColorStop(0.32, 'rgba(255, 206, 138, 0.52)');
+      sunGrad.addColorStop(1, 'rgba(255, 170, 96, 0)');
+    }
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 165, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle stars (hidden in sunlit Day)
+    if (skyTheme !== 'day') {
+      ctx.fillStyle = skyTheme === 'night' ? 'rgba(235, 245, 255, 0.85)' : 'rgba(255, 246, 228, 0.65)';
+      for (let i = 0; i < (skyTheme === 'night' ? 75 : 42); i++) {
+        const sx = pad + ((i * 197) % artW);
+        const sy = pad + ((i * 89) % (artH * 0.5));
+        const r = i % 3 === 0 ? 2 : 1.2;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Layered canyon ridge silhouettes
+    const drawRidge = (color: string, baseY: number, amp: number, seed: number) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(pad, pad + artH);
+      const steps = 18;
+      for (let i = 0; i <= steps; i++) {
+        const x = pad + (i / steps) * artW;
+        const valleyDip = Math.abs(i / steps - 0.5) * 1.4;
+        const y = baseY - (Math.sin(i * 1.7 + seed) * 0.5 + 0.5) * amp * (0.45 + valleyDip);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(pad + artW, pad + artH);
+      ctx.closePath();
+      ctx.fill();
+    };
+    const ridge1 = skyTheme === 'day' ? '#7b5c58' : skyTheme === 'night' ? '#18233b' : '#39233c';
+    const ridge2 = skyTheme === 'day' ? '#5c4b5c' : skyTheme === 'night' ? '#0e1629' : '#25172c';
+    drawRidge(ridge1, pad + artH * 0.86, 115, 1.2);
+    drawRidge(ridge2, pad + artH * 0.96, 90, 3.4);
+
+    // 3. Downsample & draw a silky quadratic-Bezier breath-altitude silk ribbon
+    const rawPts =
+      pathPoints.length >= 2
+        ? pathPoints
+        : [
+            { tSec: 0, altitude: 0.48, bank: 0, chimeFired: false },
+            { tSec: 1, altitude: 0.52, bank: 0, chimeFired: false },
+          ];
+
+    const buckets = Math.min(54, Math.max(12, rawPts.length));
+    const smoothPts: Array<{ x: number; y: number; chime: boolean }> = [];
+    for (let b = 0; b < buckets; b++) {
+      const start = Math.floor((b / buckets) * rawPts.length);
+      const end = Math.max(start + 1, Math.floor(((b + 1) / buckets) * rawPts.length));
+      let sumAlt = 0;
+      let hasChime = false;
+      for (let j = start; j < end; j++) {
+        sumAlt += rawPts[j].altitude;
+        if (rawPts[j].chimeFired) hasChime = true;
+      }
+      const avgAlt = sumAlt / (end - start);
+      const x = pad + 40 + (b / Math.max(1, buckets - 1)) * (artW - 80);
+      const y = pad + artH * 0.72 - avgAlt * (artH * 0.46);
+      smoothPts.push({ x, y, chime: hasChime });
+    }
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 238, 204, 0.94)';
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(255, 196, 110, 0.85)';
+    ctx.shadowBlur = 14;
+
+    ctx.beginPath();
+    ctx.moveTo(smoothPts[0].x, smoothPts[0].y);
+    for (let i = 1; i < smoothPts.length - 1; i++) {
+      const midX = (smoothPts[i].x + smoothPts[i + 1].x) / 2;
+      const midY = (smoothPts[i].y + smoothPts[i + 1].y) / 2;
+      ctx.quadraticCurveTo(smoothPts[i].x, smoothPts[i].y, midX, midY);
+    }
+    const last = smoothPts[smoothPts.length - 1];
+    ctx.lineTo(last.x, last.y);
+    ctx.stroke();
+
+    // Golden lantern star bursts wherever a smile chime fired
+    for (const pt of smoothPts) {
+      if (!pt.chime) continue;
+      ctx.fillStyle = '#ffe5a3';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 4. Editorial Postcard Footer (cream paper typography — zero health/pulse numbers)
+    const footerY = pad + artH + 56;
+    ctx.fillStyle = '#262028';
+    ctx.font = '600 34px Georgia, "Times New Roman", serif';
+    ctx.fillText('Paper Wing — Dusk Flight Postcard', pad, footerY);
+
+    const dateStr = new Date().toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+    const mins = Math.floor(durationSec / 60);
+    const secs = Math.round(durationSec % 60);
+    const durText = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+
+    ctx.fillStyle = '#6e635c';
+    ctx.font = '500 20px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(
+      `${dateStr}  ·  ${durText} flight  ·  ${breaths} calm breaths  ·  ${lanternsLit} lanterns lit`,
+      pad,
+      footerY + 42
+    );
+
+    ctx.fillStyle = '#9a8c80';
+    ctx.font = 'italic 17px Georgia, serif';
+    ctx.fillText(
+      `Ribbon sculpted live from optical breathing trace (${modeLabel}). Kept locally on this computer.`,
+      pad,
+      footerY + 78
+    );
+
+    setPngUrl(canvas.toDataURL('image/png'));
+  }, [pathPoints, durationSec, breaths, lanternsLit, modeLabel, skyTheme]);
+
+  const handleKeep = async () => {
+    if (!pngUrl || kept) return;
+    await onKeep({
+      id: `pw-${Date.now()}`,
+      createdIso: new Date().toISOString(),
+      modeLabel,
+      durationSec: Math.round(durationSec),
+      breaths,
+      lanternsLit,
+      pngDataUrl: pngUrl,
+    });
+    setKept(true);
+  };
+
+  const handleDownload = () => {
+    if (!pngUrl) return;
+    const a = document.createElement('a');
+    a.href = pngUrl;
+    a.download = `paper-wing-postcard-${new Date().toISOString().slice(0, 10)}.png`;
+    a.click();
+  };
+
+  return (
+    <div className="welcome-overlay" style={{ zIndex: 20 }}>
+      <div className="postcard-modal">
+        <canvas ref={canvasRef} className="postcard-canvas" />
+        <div className="postcard-actions">
+          <button type="button" className="btn-primary" disabled={kept || !pngUrl} onClick={handleKeep}>
+            {kept ? '✓ Kept on Postcard Rack' : 'Keep on Postcard Rack'}
+          </button>
+          <button type="button" className="btn-secondary" disabled={!pngUrl} onClick={handleDownload}>
+            Save PNG
+          </button>
+          <button type="button" className="btn-secondary" onClick={onClose}>
+            Return to Canyon
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
