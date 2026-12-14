@@ -24,7 +24,7 @@ export class SmileChimeDetector {
   private readonly holdMs: number;
   private readonly cooldownMs: number;
 
-  constructor(thresholdPct = 42, holdMs = 450, cooldownMs = 2200) {
+  constructor(thresholdPct = 32, holdMs = 300, cooldownMs = 1600) {
     this.thresholdPct = thresholdPct;
     this.holdMs = holdMs;
     this.cooldownMs = cooldownMs;

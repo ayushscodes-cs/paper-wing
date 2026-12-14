@@ -53,15 +53,21 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   const [consentChecked, setConsentChecked] = useState(false);
   const [includeCardio, setIncludeCardio] = useState(true);
   const [steerMode, setSteerMode] = useState<'roll' | 'yaw'>('roll');
+  const [flightDuration, setFlightDuration] = useState<'free' | 'timed'>('free');
+  const [timedMinutes, setTimedMinutes] = useState<number>(2);
+  const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [mirrorMode, setMirrorMode] = useState<MirrorMode>('blur');
   const [muted, setMuted] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [validation, setValidation] = useState<ValidationEvent | null>(null);
   const [nativeFps, setNativeFps] = useState(0);
   const [calibrating, setCalibrating] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [landingAnim, setLandingAnim] = useState(false);
   const [postcardSummary, setPostcardSummary] = useState<CompletedFlightSummary | null>(null);
   const [showRack, setShowRack] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [focusApiKeyInSettings, setFocusApiKeyInSettings] = useState(false);
   const [rackCount, setRackCount] = useState(0);
   const [prefs, setPrefs] = useState<FlightPreferences>(() => loadSavedPrefs());
 
@@ -84,9 +90,18 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   const kbAltRef = useRef(0.48);
   const kbBankRef = useRef(0);
   const kbChimeQueuedRef = useRef(false);
+  const pendingSmileChimeRef = useRef(false);
+  const retryCountRef = useRef(0);
+  const includeCardioRef = useRef(true);
+  includeCardioRef.current = includeCardio;
   const latestSnapRef = useRef<FlightControlSnapshot | null>(null);
   const modeRef = useRef<FlightMode>('idle');
   modeRef.current = mode;
+  const flightDurationRef = useRef<'free' | 'timed'>('free');
+  flightDurationRef.current = flightDuration;
+  const timedMinutesRef = useRef<number>(2);
+  timedMinutesRef.current = timedMinutes;
+  const autoLandTriggeredRef = useRef(false);
 
   const flightStartMsRef = useRef<number>(0);
   const calSamplesRef = useRef<{ roll: number[]; yaw: number[]; ear: number[]; done: boolean }>({
@@ -168,12 +183,9 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
       }
 
       const snap = engineRef.current.tick(dt, now);
-      const pending = latestSnapRef.current;
-      const chimeFired = Boolean(pending?.smile.chimeFired || kbChimeQueuedRef.current);
+      const chimeFired = Boolean(pendingSmileChimeRef.current || kbChimeQueuedRef.current);
+      pendingSmileChimeRef.current = false;
       kbChimeQueuedRef.current = false;
-      if (pending) {
-        pending.smile.chimeFired = false;
-      }
 
       world.setInput({
         altitudeTarget: snap.breath.altitudeTarget,
@@ -191,6 +203,20 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
 
     const hudId = window.setInterval(() => {
       const activeMode = modeRef.current;
+      if (activeMode !== 'idle' && flightDurationRef.current === 'timed') {
+        const totalTargetSec = timedMinutesRef.current * 60;
+        const elapsed = (performance.now() - flightStartMsRef.current) / 1000;
+        const left = Math.max(0, Math.ceil(totalTargetSec - elapsed));
+        setRemainingSec(left);
+        if (left <= 0 && !autoLandTriggeredRef.current) {
+          autoLandTriggeredRef.current = true;
+          void handleStopFlight();
+          return;
+        }
+      } else {
+        setRemainingSec(null);
+      }
+
       if (activeMode === 'live' || activeMode === 'replay') {
         const b = engineRef.current.breathSolver.getState();
         const s = engineRef.current.steerSolver.getState();
@@ -283,7 +309,15 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
         }
 
         const snap = engineRef.current.ingestPacket(pkt, performance.now());
+        if (snap.smile.chimeFired) {
+          // Latch chime immediately so subsequent non-expression packets can never swallow it!
+          pendingSmileChimeRef.current = true;
+        }
         latestSnapRef.current = snap;
+        if (retryCountRef.current > 0) {
+          retryCountRef.current = 0;
+          setReconnecting(false);
+        }
       }),
       window.paperWing.onNativeValidation((ev) => {
         if (modeRef.current === 'live') setValidation(ev);
@@ -292,13 +326,38 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
         if (modeRef.current === 'live') setNativeFps(fps);
       }),
       window.paperWing.onNativeError((err) => {
-        if (modeRef.current === 'live') {
-          audioRef.current?.pause();
-          worldRef.current?.setActiveFlight(false);
-          setErrorMsg(`SmartSpectra Error ${err.code}: ${err.message}`);
-          setMode('idle');
-          setCalibrating(false);
+        if (modeRef.current !== 'live') return;
+        // Auto-recover seamlessly on retryable transient errors (Error 14 low FPS / Error 5 network blip)
+        if (err.retryable && retryCountRef.current < 2) {
+          retryCountRef.current++;
+          setReconnecting(true);
+          window.setTimeout(async () => {
+            if (modeRef.current !== 'live') return;
+            const res = await window.paperWing.startNativeCapture({
+              includeCardio: includeCardioRef.current,
+              enableTelemetry: false,
+              width: 640,
+              height: 480,
+              fps: 30,
+            });
+            if (!res.ok && modeRef.current === 'live') {
+              audioRef.current?.pause();
+              worldRef.current?.setActiveFlight(false);
+              setReconnecting(false);
+              setCalibrating(false);
+              setMode('idle');
+              setErrorMsg(`SmartSpectra Error ${err.code}: ${err.message}`);
+            }
+          }, 1800);
+          return;
         }
+
+        audioRef.current?.pause();
+        worldRef.current?.setActiveFlight(false);
+        setReconnecting(false);
+        setErrorMsg(`SmartSpectra Error ${err.code}: ${err.message}`);
+        setMode('idle');
+        setCalibrating(false);
       }),
       window.paperWing.onNativePreview((frame) => {
         const canvas = mirrorCanvasRef.current;
@@ -332,6 +391,8 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
       breathReady: false,
     });
     setPostcardSummary(null);
+    autoLandTriggeredRef.current = false;
+    setRemainingSec(flightDurationRef.current === 'timed' ? timedMinutesRef.current * 60 : null);
     flightStartMsRef.current = performance.now();
   };
 
@@ -341,6 +402,9 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
     engineRef.current.reset();
     engineRef.current.setCalibration({ mode: steerMode });
     calSamplesRef.current = { roll: [], yaw: [], ear: [], done: false };
+    retryCountRef.current = 0;
+    pendingSmileChimeRef.current = false;
+    setReconnecting(false);
     setCalibrating(true);
     latestSnapRef.current = null;
     worldRef.current?.setActiveFlight(true);
@@ -379,6 +443,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
     const player = new JsonlReplayPlayer(content, {
       onPacket: (pkt, tMs) => {
         const snap = engineRef.current.ingestPacket(pkt, tMs);
+        if (snap.smile.chimeFired) pendingSmileChimeRef.current = true;
         latestSnapRef.current = snap;
       },
       onComplete: () => {
@@ -402,29 +467,40 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   const handleStopFlight = async () => {
     const prevMode = modeRef.current;
     const elapsedSec = (performance.now() - flightStartMsRef.current) / 1000;
+    const pathSnapshot = [...engineRef.current.getFlightPath()];
+    const breathSnapshot = engineRef.current.breathSolver.getState().breathCount;
+    const lanternSnapshot = worldRef.current?.getLanternsLit() ?? 0;
 
+    // 1. Immediately release camera & fade out audio (zero privacy delay!)
     replayRef.current?.stop();
     replayRef.current = null;
     await window.paperWing.stopNativeCapture();
-
-    // Immediately fade out & suspend ambient audio so welcome screen is silent!
     audioRef.current?.pause();
-    worldRef.current?.setActiveFlight(false);
     setCalibrating(false);
-    setMode('idle');
+    setReconnecting(false);
+    setRemainingSec(null);
     setValidation(null);
     setNativeFps(0);
 
-    // Show Keepsake Flight Postcard if user flew at least 8 seconds in live/replay mode
-    if ((prevMode === 'live' || prevMode === 'replay') && elapsedSec >= 8) {
-      setPostcardSummary({
-        pathPoints: [...engineRef.current.getFlightPath()],
-        durationSec: elapsedSec,
-        breaths: engineRef.current.breathSolver.getState().breathCount,
-        lanternsLit: worldRef.current?.getLanternsLit() ?? 0,
-        modeLabel: prevMode === 'live' ? 'Live SmartSpectra SDK' : 'Recorded SDK Replay',
-      });
-    }
+    // 2. Gracefully glide the origami paper down to rest on the river surface (~1.35s)
+    setLandingAnim(true);
+    setMode('idle');
+    worldRef.current?.triggerRiverLanding();
+
+    window.setTimeout(() => {
+      setLandingAnim(false);
+      if ((prevMode === 'live' || prevMode === 'replay') && elapsedSec >= 8) {
+        setPostcardSummary({
+          pathPoints: pathSnapshot,
+          durationSec: elapsedSec,
+          breaths: breathSnapshot,
+          lanternsLit: lanternSnapshot,
+          modeLabel: prevMode === 'live' ? 'Live SmartSpectra SDK' : 'Recorded SDK Replay',
+        });
+      } else {
+        worldRef.current?.resetToAttractFlight();
+      }
+    }, 1350);
   };
 
   const toggleMute = () => {
@@ -451,6 +527,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
 
   const whisperText = (() => {
     if (mode === 'keyboard') return 'Keyboard Flight · ↑↓ Altitude · ←→ Bank · Space Chime';
+    if (reconnecting) return 'Signal blip — gliding safely while reconnecting camera…';
     if (calibrating) return 'Finding your comfortable center (hold neutral head for 2s)…';
     if (hud.eyesResting) return 'Eyes resting — gliding gently on autopilot';
     if (hud.speaking) return 'Voice on the wind — altitude steadied';
@@ -477,6 +554,11 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
         <div className="flight-controls">
           {mode !== 'idle' && (
             <>
+              {remainingSec !== null && (
+                <span className="hud-stat">
+                  {Math.floor(remainingSec / 60)}:{String(remainingSec % 60).padStart(2, '0')} left
+                </span>
+              )}
               <span className="hud-stat">Lanterns {hud.lanterns}</span>
               {(mode === 'live' || mode === 'replay') && (
                 <span className="hud-stat">Breaths {hud.breaths}</span>
@@ -499,7 +581,14 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
               <button type="button" className="hud-btn" onClick={() => setShowRack(true)}>
                 Postcard Rack ({rackCount})
               </button>
-              <button type="button" className="hud-btn" onClick={() => setShowSettings(true)}>
+              <button
+                type="button"
+                className="hud-btn"
+                onClick={() => {
+                  setFocusApiKeyInSettings(false);
+                  setShowSettings(true);
+                }}
+              >
                 Settings
               </button>
               <button type="button" className="hud-btn" onClick={onOpenProbeLab}>
@@ -510,8 +599,8 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
         </div>
       </div>
 
-      {/* Welcome & Consent Overlay */}
-      {mode === 'idle' && !postcardSummary && !showRack && !showSettings && (
+      {/* Welcome & Consent Overlay (hidden during graceful 1.35s river touchdown) */}
+      {mode === 'idle' && !landingAnim && !postcardSummary && !showRack && !showSettings && (
         <div className="welcome-overlay">
           <div className="welcome-card">
             <span className="eyebrow-dark">HANDS-FREE DUSK FLIGHT · SMARTSPECTRA v3.5.0</span>
@@ -532,8 +621,8 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
                 />
                 <span>
                   <strong>Turn on my camera locally.</strong> Video frames are processed on this computer and never
-                  saved or uploaded. SmartSpectra telemetry is <strong>off</strong> (`enableTelemetry: false`); the SDK
-                  contacts Presage only to validate your API key. A calm toy, not a medical device.
+                  saved or uploaded. SmartSpectra telemetry is <strong>off</strong> (<code>enableTelemetry: false</code>);
+                  the SDK contacts Presage only to validate your API key. A calm toy, not a medical device.
                 </span>
               </label>
 
@@ -559,6 +648,52 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
                   </select>
                 </label>
               </div>
+
+              <div className="welcome-options-row">
+                <span style={{ fontSize: 12.5, color: '#6e635c' }}>Session length:</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <div className="duration-pills" role="group" aria-label="Flight duration mode">
+                    <button
+                      type="button"
+                      className={`dur-pill ${flightDuration === 'free' ? 'dur-pill-active' : ''}`}
+                      onClick={() => setFlightDuration('free')}
+                    >
+                      Free Flight
+                    </button>
+                    <button
+                      type="button"
+                      className={`dur-pill ${flightDuration === 'timed' ? 'dur-pill-active' : ''}`}
+                      onClick={() => setFlightDuration('timed')}
+                    >
+                      Timed Reset
+                    </button>
+                  </div>
+
+                  {flightDuration === 'timed' && (
+                    <div className="minute-stepper" aria-label="Session duration in minutes">
+                      <button
+                        type="button"
+                        className="step-btn"
+                        aria-label="Decrease minutes"
+                        disabled={timedMinutes <= 1}
+                        onClick={() => setTimedMinutes((m) => Math.max(1, m - 1))}
+                      >
+                        −
+                      </button>
+                      <span className="step-val">{timedMinutes} min</span>
+                      <button
+                        type="button"
+                        className="step-btn"
+                        aria-label="Increase minutes"
+                        disabled={timedMinutes >= 15}
+                        onClick={() => setTimedMinutes((m) => Math.min(15, m + 1))}
+                      >
+                        +
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="welcome-actions">
@@ -566,7 +701,14 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
                 type="button"
                 className="btn-primary"
                 disabled={!consentChecked && keyStatus.configured}
-                onClick={keyStatus.configured ? handleStartLive : () => setShowSettings(true)}
+                onClick={
+                  keyStatus.configured
+                    ? handleStartLive
+                    : () => {
+                        setFocusApiKeyInSettings(true);
+                        setShowSettings(true);
+                      }
+                }
               >
                 {keyStatus.configured ? 'Begin Live Webcam Flight' : 'Add API Key in Settings'}
               </button>
@@ -591,7 +733,10 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
           modeLabel={postcardSummary.modeLabel}
           skyTheme={prefs.skyTheme}
           onKeep={handleKeepPostcard}
-          onClose={() => setPostcardSummary(null)}
+          onClose={() => {
+            setPostcardSummary(null);
+            worldRef.current?.resetToAttractFlight();
+          }}
         />
       )}
 
@@ -608,6 +753,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
         <SettingsModal
           keyStatus={keyStatus}
           prefs={prefs}
+          focusApiKey={focusApiKeyInSettings}
           onChangePrefs={handleChangePrefs}
           onStartPreviewSound={(preset) => audioRef.current?.startPreview(preset)}
           onStopPreviewSound={() => audioRef.current?.pause()}
@@ -615,17 +761,18 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
           onClose={() => {
             audioRef.current?.pause();
             setShowSettings(false);
+            setFocusApiKeyInSettings(false);
           }}
         />
       )}
 
-      {/* Subtle Bottom Whisper Bar while Flying */}
-      {mode !== 'idle' && (
+      {/* Subtle Bottom Whisper Bar while Flying or Touching Down */}
+      {(mode !== 'idle' || landingAnim) && (
         <div className="flight-whisper-bar">
           <div className="whisper-pill">
             <span className="breath-orb" style={{ transform: `scale(${0.75 + hud.altitude * 0.55})` }} />
-            <span>{whisperText}</span>
-            {hud.smileCharge > 0.05 && (
+            <span>{landingAnim ? 'Camera released — resting gently on the river…' : whisperText}</span>
+            {!landingAnim && hud.smileCharge > 0.05 && (
               <span className="smile-badge">Smile Chime {Math.round(hud.smileCharge * 100)}%</span>
             )}
           </div>

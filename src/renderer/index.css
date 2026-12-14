@@ -838,3 +838,57 @@ button:disabled {
   background: var(--accent-amber);
   color: #fff !important;
 }
+
+.duration-pills {
+  display: inline-flex;
+  background: #e5d8c6;
+  border-radius: 999px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.dur-pill {
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.dur-pill-active {
+  background: var(--accent-amber);
+  color: #fff;
+}
+
+.minute-stepper {
+  display: inline-flex;
+  align-items: center;
+  background: #fffaf3;
+  border: 1px solid var(--border-warm);
+  border-radius: 999px;
+  padding: 2px 4px;
+  gap: 4px;
+}
+
+.step-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  background: #efe6d8;
+  color: var(--ink-primary);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.step-val {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type {
   ApiKeyStatus,
   FlightPreferences,
@@ -10,6 +10,7 @@ import type {
 interface SettingsModalProps {
   keyStatus: ApiKeyStatus;
   prefs: FlightPreferences;
+  focusApiKey?: boolean;
   onChangePrefs: (next: FlightPreferences) => void;
   onStartPreviewSound: (preset: SoundscapePreset) => void;
   onStopPreviewSound: () => void;
@@ -40,6 +41,7 @@ const SOUND_OPTIONS: Array<{ id: SoundscapePreset; label: string; desc: string }
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   keyStatus,
   prefs,
+  focusApiKey = false,
   onChangePrefs,
   onStartPreviewSound,
   onStopPreviewSound,
@@ -50,6 +52,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [playingPreset, setPlayingPreset] = useState<SoundscapePreset | null>(null);
+  const apiKeyInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (focusApiKey && apiKeyInputRef.current) {
+      apiKeyInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      apiKeyInputRef.current.focus();
+    }
+  }, [focusApiKey]);
 
   const handleToggleSound = (id: SoundscapePreset) => {
     onChangePrefs({ ...prefs, soundscape: id });
@@ -178,6 +188,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           <div className="key-entry">
             <input
+              ref={apiKeyInputRef}
               type="password"
               placeholder="Paste Presage SmartSpectra API key…"
               value={inputKey}

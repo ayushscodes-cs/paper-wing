@@ -172,12 +172,16 @@ export class DuskCanyonWorld {
   private gliderPitch = 0;
   private gliderRoll = 0;
 
-  // Wingtip ribbons
-  private leftTrailPts: THREE.Vector3[] = [];
-  private rightTrailPts: THREE.Vector3[] = [];
+  // Pre-allocated zero-GC scratch objects & trail float buffers
+  private leftTrailBuf!: Float32Array;
+  private rightTrailBuf!: Float32Array;
   private leftTrailLine: THREE.Line;
   private rightTrailLine: THREE.Line;
-  private readonly trailLength = 52;
+  private readonly trailLength = 46;
+  private readonly scratchLeftTip = new THREE.Vector3();
+  private readonly scratchRightTip = new THREE.Vector3();
+  private readonly scratchTopA = new THREE.Color();
+  private readonly scratchTopB = new THREE.Color();
 
   // World entities
   private canyonSegments: THREE.Group[] = [];
@@ -214,7 +218,7 @@ export class DuskCanyonWorld {
     const height = Math.max(container.clientHeight, 240);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     this.renderer.setSize(width, height);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
@@ -280,13 +284,13 @@ export class DuskCanyonWorld {
     this.gliderRoot.position.set(0, this.gliderY, 0);
     this.scene.add(this.gliderRoot);
 
-    // 5. Dual Wingtip Breath Trails
-    const { line: lt, pts: lpts, mat: lmat } = this.createTrailLine(0xfdf2e0);
-    const { line: rt, pts: rpts, mat: rmat } = this.createTrailLine(0xfdf2e0);
+    // 5. Dual Wingtip Breath Trails (zero-GC pre-allocated Float32Array buffers)
+    const { line: lt, buf: lbuf, mat: lmat } = this.createTrailLine(0xfdf2e0);
+    const { line: rt, buf: rbuf, mat: rmat } = this.createTrailLine(0xfdf2e0);
     this.leftTrailLine = lt;
     this.rightTrailLine = rt;
-    this.leftTrailPts = lpts;
-    this.rightTrailPts = rpts;
+    this.leftTrailBuf = lbuf;
+    this.rightTrailBuf = rbuf;
     this.leftTrailMat = lmat;
     this.rightTrailMat = rmat;
     this.scene.add(this.leftTrailLine, this.rightTrailLine);
@@ -522,18 +526,25 @@ export class DuskCanyonWorld {
 
   private createTrailLine(colorHex: number): {
     line: THREE.Line;
-    pts: THREE.Vector3[];
+    buf: Float32Array;
     mat: THREE.LineBasicMaterial;
   } {
-    const pts: THREE.Vector3[] = Array.from({ length: this.trailLength }, () => new THREE.Vector3(0, this.gliderY, 0));
-    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const buf = new Float32Array(this.trailLength * 3);
+    for (let i = 0; i < this.trailLength; i++) {
+      buf[i * 3] = 0;
+      buf[i * 3 + 1] = this.gliderY;
+      buf[i * 3 + 2] = 0;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(buf, 3));
     const mat = new THREE.LineBasicMaterial({
       color: colorHex,
       transparent: true,
       opacity: 0.48,
     });
     const line = new THREE.Line(geo, mat);
-    return { line, pts, mat };
+    line.frustumCulled = false;
+    return { line, buf, mat };
   }
 
   setAppearance(skyTheme: SkyTheme, paperColor: PaperColorId): void {
@@ -673,14 +684,31 @@ export class DuskCanyonWorld {
   }
 
   private activeFlight = false;
+  private landingPhase = 0; // 0 = flying, >0..1 = graceful descent & touchdown on the river
+  private isLanding = false;
 
   setActiveFlight(active: boolean): void {
     this.activeFlight = active;
     if (active) {
+      this.isLanding = false;
+      this.landingPhase = 0;
       this.lanternsLit = 0;
       this.gliderX = 0;
       this.gliderY = 7.5;
     }
+  }
+
+  /** Triggers a graceful 1.3s descent onto the river surface with a soft water ripple */
+  triggerRiverLanding(): void {
+    this.activeFlight = false;
+    this.isLanding = true;
+    this.landingPhase = 0.001;
+  }
+
+  resetToAttractFlight(): void {
+    this.isLanding = false;
+    this.landingPhase = 0;
+    this.gliderY = 7.5;
   }
 
   getLanternsLit(): number {
@@ -705,43 +733,69 @@ export class DuskCanyonWorld {
     const inp = this.latestInput;
 
     // 1. Glider position & aerodynamic attitude:
-    // Position-mapped lateral glide so holding head straight smoothly centers the glider over the river!
-    const targetY = inp.eyesResting ? 7.8 : 2.8 + inp.altitudeTarget * 10.6;
-    const targetBank = inp.eyesResting ? 0 : inp.bank;
-    const targetX = Math.max(-7.8, Math.min(7.8, targetBank * 7.8));
+    // If landing, descend gently onto the river surface (-0.82) and slow forward speed to a peaceful float!
+    let forwardSpeed = FORWARD_SPEED;
+    if (this.isLanding) {
+      const prevPhase = this.landingPhase;
+      this.landingPhase = Math.min(1, this.landingPhase + dt / 1.35);
+      const ease = 1 - Math.pow(1 - this.landingPhase, 3);
+      forwardSpeed = FORWARD_SPEED * (1 - ease * 0.92);
 
-    this.gliderX += (targetX - this.gliderX) * Math.min(1, dt * 2.8);
-    this.gliderY += (targetY - this.gliderY) * Math.min(1, dt * 3.4);
+      // Gentle flare & descent to river surface
+      this.gliderX += (0 - this.gliderX) * Math.min(1, dt * 3.5);
+      this.gliderY += (-0.82 - this.gliderY) * Math.min(1, dt * 3.2);
+      this.gliderRoll += (0 - this.gliderRoll) * Math.min(1, dt * 5.0);
+      const flarePitch = this.landingPhase < 0.7 ? -0.06 : 0.02;
+      this.gliderPitch += (flarePitch - this.gliderPitch) * Math.min(1, dt * 4.0);
 
-    // Visual bank roll reflects both steering command and lateral travel velocity
-    const lateralVel = (targetX - this.gliderX) * 0.22;
-    const targetRoll = Math.max(-0.55, Math.min(0.55, -(targetBank * 0.35 + lateralVel * 0.25)));
-    const targetPitch = Math.max(-0.28, Math.min(0.32, inp.liftVelocity * 0.36));
-    this.gliderRoll += (targetRoll - this.gliderRoll) * Math.min(1, dt * 6.5);
-    this.gliderPitch += (targetPitch - this.gliderPitch) * Math.min(1, dt * 5.0);
+      // Emit a soft water-touchdown ripple right as the origami keel meets the river
+      if (prevPhase < 0.72 && this.landingPhase >= 0.72) {
+        this.chimeRingAge = 0;
+        this.chimeRing.position.set(this.gliderX, -1.05, 0);
+      }
 
-    this.gliderRoot.position.set(this.gliderX, this.gliderY, 0);
-    this.gliderRoot.rotation.set(this.gliderPitch, -targetBank * 0.14, this.gliderRoll);
+      this.gliderRoot.position.set(this.gliderX, this.gliderY, 0);
+      this.gliderRoot.rotation.set(this.gliderPitch, 0, this.gliderRoll);
+      this.leftWing.rotation.z = -0.02;
+      this.rightWing.rotation.z = 0.02;
+    } else {
+      const targetY = inp.eyesResting ? 7.8 : 2.8 + inp.altitudeTarget * 10.6;
+      const targetBank = inp.eyesResting ? 0 : inp.bank;
+      const targetX = Math.max(-7.8, Math.min(7.8, targetBank * 7.8));
 
-    // Subtle organic origami wing-tip flex on inhales
-    const wingFlex = 0.04 + Math.max(-0.08, Math.min(0.14, inp.liftVelocity * 0.16)) + Math.sin(this.clockSec * 2.2) * 0.015;
-    this.leftWing.rotation.z = -wingFlex;
-    this.rightWing.rotation.z = wingFlex;
+      this.gliderX += (targetX - this.gliderX) * Math.min(1, dt * 2.8);
+      this.gliderY += (targetY - this.gliderY) * Math.min(1, dt * 3.4);
+
+      const lateralVel = (targetX - this.gliderX) * 0.22;
+      const targetRoll = Math.max(-0.55, Math.min(0.55, -(targetBank * 0.35 + lateralVel * 0.25)));
+      const targetPitch = Math.max(-0.28, Math.min(0.32, inp.liftVelocity * 0.36));
+      this.gliderRoll += (targetRoll - this.gliderRoll) * Math.min(1, dt * 6.5);
+      this.gliderPitch += (targetPitch - this.gliderPitch) * Math.min(1, dt * 5.0);
+
+      this.gliderRoot.position.set(this.gliderX, this.gliderY, 0);
+      this.gliderRoot.rotation.set(this.gliderPitch, -targetBank * 0.14, this.gliderRoll);
+
+      const wingFlex =
+        0.04 + Math.max(-0.08, Math.min(0.14, inp.liftVelocity * 0.16)) + Math.sin(this.clockSec * 2.2) * 0.015;
+      this.leftWing.rotation.z = -wingFlex;
+      this.rightWing.rotation.z = wingFlex;
+    }
 
     // 2. Smooth trailing camera
     this.camera.position.x += (this.gliderX * 0.45 - this.camera.position.x) * Math.min(1, dt * 3.0);
-    this.camera.position.y += (this.gliderY + 2.4 - this.camera.position.y) * Math.min(1, dt * 2.6);
-    this.camera.lookAt(this.gliderX * 0.55, this.gliderY - 0.2, -26);
+    this.camera.position.y += (Math.max(1.8, this.gliderY + 2.4) - this.camera.position.y) * Math.min(1, dt * 2.6);
+    this.camera.lookAt(this.gliderX * 0.55, Math.max(0.2, this.gliderY - 0.2), -26);
 
-    // 3. Wingtip breath-path ribbon trails
-    const leftTip = new THREE.Vector3(-1.75, 0.08, 0.8).applyMatrix4(this.gliderRoot.matrixWorld);
-    const rightTip = new THREE.Vector3(1.75, 0.08, 0.8).applyMatrix4(this.gliderRoot.matrixWorld);
-    this.updateTrail(this.leftTrailPts, this.leftTrailLine, leftTip, dt);
-    this.updateTrail(this.rightTrailPts, this.rightTrailLine, rightTip, dt);
+    // 3. Wingtip breath-path ribbon trails (in-place zero-GC Float32Array shift)
+    this.gliderRoot.updateMatrixWorld();
+    this.scratchLeftTip.set(-1.75, 0.08, 0.8).applyMatrix4(this.gliderRoot.matrixWorld);
+    this.scratchRightTip.set(1.75, 0.08, 0.8).applyMatrix4(this.gliderRoot.matrixWorld);
+    this.updateTrail(this.leftTrailBuf, this.leftTrailLine, this.scratchLeftTip, dt, forwardSpeed);
+    this.updateTrail(this.rightTrailBuf, this.rightTrailLine, this.scratchRightTip, dt, forwardSpeed);
 
     // 4. Scroll canyon segments endlessly
     for (const seg of this.canyonSegments) {
-      seg.position.z += FORWARD_SPEED * dt;
+      seg.position.z += forwardSpeed * dt;
       if (seg.position.z > CANYON_SEGMENT_LENGTH) {
         seg.position.z -= CANYON_SEGMENT_LENGTH * CANYON_SEGMENTS;
       }
@@ -767,7 +821,7 @@ export class DuskCanyonWorld {
 
     // 6. Scroll & gently bob sky lanterns
     for (const l of this.lanterns) {
-      l.group.position.z += FORWARD_SPEED * dt;
+      l.group.position.z += forwardSpeed * dt;
       l.group.position.y = l.baseY + Math.sin(this.clockSec * 1.4 + l.bobPhase) * 0.45;
       if (l.lit) {
         // Lit lanterns drift gently upward like released sky lanterns
@@ -793,20 +847,18 @@ export class DuskCanyonWorld {
     const ffPulse = 0.85 + inp.beatGlow * 0.95 + Math.sin(this.clockSec * 1.6) * 0.1;
     this.firefliesMat.size = ffPulse;
     this.firefliesMat.opacity = 0.52 + inp.beatGlow * 0.45;
-    this.scrollPoints(this.firefliesPoints, FORWARD_SPEED * 0.65 * dt, 160);
-    this.scrollPoints(this.windParticles, FORWARD_SPEED * 1.65 * dt, 110);
+    this.scrollPoints(this.firefliesPoints, forwardSpeed * 0.65 * dt, 160);
+    this.scrollPoints(this.windParticles, forwardSpeed * 1.65 * dt, 110);
 
-    // 8. Calm breathing rate gently deepens sky tranquility within active theme
+    // 8. Calm breathing rate gently deepens sky tranquility within active theme (zero-GC)
     const theme = SKY_THEMES[this.currentSkyTheme];
     const calmFactor =
       inp.breathingRatePerMin !== null
         ? Math.max(0, Math.min(1, (16 - inp.breathingRatePerMin) / 10))
         : 0.25;
-    this.skyUniforms.uTopColor.value.lerpColors(
-      new THREE.Color(theme.top),
-      new THREE.Color(theme.topCalm),
-      calmFactor
-    );
+    this.scratchTopA.setHex(theme.top);
+    this.scratchTopB.setHex(theme.topCalm);
+    this.skyUniforms.uTopColor.value.lerpColors(this.scratchTopA, this.scratchTopB, calmFactor);
   }
 
   private igniteNearbyLanterns(radius: number): void {
@@ -828,13 +880,19 @@ export class DuskCanyonWorld {
     this.callbacks.onLanternLit?.(this.lanternsLit);
   }
 
-  private updateTrail(pts: THREE.Vector3[], line: THREE.Line, tip: THREE.Vector3, dt: number): void {
-    for (let i = pts.length - 1; i > 0; i--) {
-      pts[i].copy(pts[i - 1]);
-      pts[i].z += FORWARD_SPEED * dt;
+  private updateTrail(buf: Float32Array, line: THREE.Line, tip: THREE.Vector3, dt: number, speed: number): void {
+    const dz = speed * dt;
+    for (let i = this.trailLength - 1; i > 0; i--) {
+      const dst = i * 3;
+      const src = (i - 1) * 3;
+      buf[dst] = buf[src];
+      buf[dst + 1] = buf[src + 1];
+      buf[dst + 2] = buf[src + 2] + dz;
     }
-    pts[0].copy(tip);
-    line.geometry.setFromPoints(pts);
+    buf[0] = tip.x;
+    buf[1] = tip.y;
+    buf[2] = tip.z;
+    (line.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
   }
 
   private scrollPoints(points: THREE.Points, dz: number, depth: number): void {

@@ -186,10 +186,10 @@ export class NativeSmartSpectraController {
       this.handleRawMetrics(buf);
     });
 
-    // Throttled ~10 FPS downsampled preview (160x120 RGBA) so Native DirectShow stays at 30 FPS
+    // Throttled ~7 FPS downsampled preview (160x120 RGBA) to keep maximum CPU headroom for 30 FPS SDK
     sdk.on('videoOutput', (buf, width, height, stride, pixelFormat) => {
       const now = Date.now();
-      if (now - this.lastPreviewSentMs < 95) return;
+      if (now - this.lastPreviewSentMs < 145) return;
       this.lastPreviewSentMs = now;
       if (width <= 0 || height <= 0 || !buf || buf.length === 0) return;
 

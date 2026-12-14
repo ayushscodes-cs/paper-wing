@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "sample:update": "node scripts/use-latest-probe-as-sample.mjs",
     "start": "npm run build && electron ."
   },
   "dependencies": {
