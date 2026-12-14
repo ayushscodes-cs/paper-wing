@@ -317,6 +317,7 @@ export class WindAudioEngine {
 
   startPreview(preset: SoundscapePreset): void {
     this.stopPreviewLoop();
+    this.muted = false;
     this.setPreset(preset);
     this.start();
     this.updateFlight(0.58, 0.25, 0);

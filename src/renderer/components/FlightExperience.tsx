@@ -755,7 +755,10 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
           prefs={prefs}
           focusApiKey={focusApiKeyInSettings}
           onChangePrefs={handleChangePrefs}
-          onStartPreviewSound={(preset) => audioRef.current?.startPreview(preset)}
+          onStartPreviewSound={(preset) => {
+            setMuted(false);
+            audioRef.current?.startPreview(preset);
+          }}
           onStopPreviewSound={() => audioRef.current?.pause()}
           onUpdatedKey={refreshStatus}
           onClose={() => {
