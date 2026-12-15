@@ -166,21 +166,35 @@ export const FlightPostcardModal: React.FC<FlightPostcardModalProps> = ({
     ctx.lineTo(last.x, last.y);
     ctx.stroke();
 
-    // Golden lantern star bursts wherever a smile chime fired
-    for (const pt of smoothPts) {
+    // Golden lantern star bursts sitting EXACTLY on the quadratic Bezier curve B(0.5)
+    for (let i = 0; i < smoothPts.length; i++) {
+      const pt = smoothPts[i];
       if (!pt.chime) continue;
+      let dotX = pt.x;
+      let dotY = pt.y;
+      if (i > 0 && i < smoothPts.length - 1) {
+        const prevMidX = i === 1 ? smoothPts[0].x : (smoothPts[i - 1].x + pt.x) / 2;
+        const prevMidY = i === 1 ? smoothPts[0].y : (smoothPts[i - 1].y + pt.y) / 2;
+        const nextMidX = (pt.x + smoothPts[i + 1].x) / 2;
+        const nextMidY = (pt.y + smoothPts[i + 1].y) / 2;
+        // Exact point on quadratic Bezier Q(prevMid, pt, nextMid) at t = 0.5
+        dotX = 0.25 * prevMidX + 0.5 * pt.x + 0.25 * nextMidX;
+        dotY = 0.25 * prevMidY + 0.5 * pt.y + 0.25 * nextMidY;
+      }
       ctx.fillStyle = '#ffe5a3';
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 7.5, 0, Math.PI * 2);
+      ctx.arc(dotX, dotY, 7.5, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
 
     // 4. Editorial Postcard Footer (cream paper typography — zero health/pulse numbers)
     const footerY = pad + artH + 56;
+    const skyLabel =
+      skyTheme === 'day' ? 'Sunlit Day' : skyTheme === 'night' ? 'Moonlit Night' : 'Amber Dusk';
     ctx.fillStyle = '#262028';
     ctx.font = '600 34px Georgia, "Times New Roman", serif';
-    ctx.fillText('Paper Wing — Dusk Flight Postcard', pad, footerY);
+    ctx.fillText(`Paper Wing — ${skyLabel} Flight Postcard`, pad, footerY);
 
     const dateStr = new Date().toLocaleDateString(undefined, {
       year: 'numeric',
@@ -202,7 +216,7 @@ export const FlightPostcardModal: React.FC<FlightPostcardModalProps> = ({
     ctx.fillStyle = '#9a8c80';
     ctx.font = 'italic 17px Georgia, serif';
     ctx.fillText(
-      `Ribbon sculpted live from optical breathing trace (${modeLabel}). Kept locally on this computer.`,
+      `Ribbon sculpted live from optical breathing trace · Golden dots mark smile chimes (${modeLabel}).`,
       pad,
       footerY + 78
     );

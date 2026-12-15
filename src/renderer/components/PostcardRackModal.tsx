@@ -24,6 +24,13 @@ export const PostcardRackModal: React.FC<PostcardRackModalProps> = ({ onClose, o
     await load();
   };
 
+  const handleSavePng = (card: SavedPostcard) => {
+    const a = document.createElement('a');
+    a.href = card.pngDataUrl;
+    a.download = `paper-wing-${card.createdIso.slice(0, 10)}-${card.id}.png`;
+    a.click();
+  };
+
   const handleWipeAll = async () => {
     await window.paperWing.deleteAllLocalData();
     setCards([]);
@@ -58,9 +65,18 @@ export const PostcardRackModal: React.FC<PostcardRackModalProps> = ({ onClose, o
                   <span>
                     {c.durationSec}s · {c.breaths} breaths · {c.lanternsLit} lanterns
                   </span>
-                  <button type="button" className="rack-del" onClick={() => handleDeleteOne(c.id)}>
-                    Delete
-                  </button>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="rack-save"
+                      onClick={() => handleSavePng(c)}
+                    >
+                      Save PNG
+                    </button>
+                    <button type="button" className="rack-del" onClick={() => handleDeleteOne(c.id)}>
+                      Delete
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
