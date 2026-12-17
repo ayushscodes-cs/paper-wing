@@ -98,13 +98,13 @@ describe('LandmarkSteerSolver — Roll, Yaw, Adaptive Neutral & Rest', () => {
     expect(s.getState().bank).toBeLessThan(-0.85);
   });
 
-  it('slowly adapts neutralRollDeg when user relaxes within the +-4 deg deadzone', () => {
+  it('holds bank at exact 0 inside the +-4 deg deadzone without dragging neutralRollDeg sideways', () => {
     const s = new LandmarkSteerSolver({ mode: 'roll', neutralRollDeg: 0, deadzoneDeg: 4.0 });
     for (let i = 0; i < 100; i++) {
       s.push(makeGeom({ rollDeg: 2.5 }), i * 33);
     }
-    expect(s.getCalibration().neutralRollDeg).toBeGreaterThan(1.5);
-    expect(Math.abs(s.getState().bank)).toBeLessThan(0.01);
+    expect(s.getCalibration().neutralRollDeg).toBe(0);
+    expect(s.getState().bank).toBe(0);
   });
 
   it('does not trigger Autopilot Rest on a brief 300ms natural blink', () => {
@@ -260,5 +260,65 @@ describe('JsonlReplayPlayer & Bundled Judge Sample Integrity', () => {
     expect(lastSnap.breath.ready).toBe(true);
     expect(lastSnap.vitals.pulseBpm).not.toBeNull();
     expect(engine.getFlightPath().length).toBeGreaterThan(80);
+  });
+
+  it('never drifts neutral during slow tilts and returns symmetrically to center for both left and right', () => {
+    const engine = new PaperWingSignalEngine();
+    engine.steerSolver.recenterTo(0.5, 0);
+
+    // Slowly tilt right through the deadzone (-1° .. -12°) — neutral must stay locked at 0.5°!
+    for (let deg = 0; deg >= -12; deg -= 0.5) {
+      engine.steerSolver.push(
+        {
+          rollDeg: deg,
+          yawNorm: 0,
+          earLeft: 0.26,
+          earRight: 0.26,
+          earAvg: 0.26,
+          landmarkCount: 478,
+          stable: true,
+          timestampUs: Math.abs(deg) * 100000,
+        },
+        Math.abs(deg) * 100
+      );
+    }
+    expect(engine.steerSolver.getCalibration().neutralRollDeg).toBe(0.5);
+    expect(engine.steerSolver.getState().bank).toBeGreaterThan(0.25);
+
+    // Return straight (0.5°) -> bank settles back to exact 0
+    for (let i = 0; i < 40; i++) {
+      engine.steerSolver.push(
+        {
+          rollDeg: 0.5,
+          yawNorm: 0,
+          earLeft: 0.26,
+          earRight: 0.26,
+          earAvg: 0.26,
+          landmarkCount: 478,
+          stable: true,
+          timestampUs: 3000000 + i * 33000,
+        },
+        3000 + i * 33
+      );
+    }
+    expect(engine.steerSolver.getState().bank).toBe(0);
+
+    // Now tilt left (+12.5°) -> banks symmetrically left (< -0.25)
+    for (let i = 0; i < 25; i++) {
+      engine.steerSolver.push(
+        {
+          rollDeg: 12.5,
+          yawNorm: 0,
+          earLeft: 0.26,
+          earRight: 0.26,
+          earAvg: 0.26,
+          landmarkCount: 478,
+          stable: true,
+          timestampUs: 5000000 + i * 33000,
+        },
+        5000 + i * 33
+      );
+    }
+    expect(engine.steerSolver.getState().bank).toBeLessThan(-0.35);
   });
 });

@@ -144,6 +144,7 @@ export class DuskCanyonWorld {
 
   // Sky & theme refs
   private currentSkyTheme: SkyTheme = 'dusk';
+  private currentPaperColor: PaperColorId = 'ivory';
   private skyUniforms: {
     uTopColor: { value: THREE.Color };
     uMidColor: { value: THREE.Color };
@@ -182,6 +183,8 @@ export class DuskCanyonWorld {
   private readonly scratchRightTip = new THREE.Vector3();
   private readonly scratchTopA = new THREE.Color();
   private readonly scratchTopB = new THREE.Color();
+  private readonly scratchTrailBase = new THREE.Color();
+  private readonly scratchTrailGold = new THREE.Color(0xffe094);
 
   // World entities
   private canyonSegments: THREE.Group[] = [];
@@ -549,6 +552,7 @@ export class DuskCanyonWorld {
 
   setAppearance(skyTheme: SkyTheme, paperColor: PaperColorId): void {
     this.currentSkyTheme = skyTheme;
+    this.currentPaperColor = paperColor;
     const t = SKY_THEMES[skyTheme];
     this.skyUniforms.uTopColor.value.setHex(t.top);
     this.skyUniforms.uMidColor.value.setHex(t.mid);
@@ -850,7 +854,7 @@ export class DuskCanyonWorld {
     this.scrollPoints(this.firefliesPoints, forwardSpeed * 0.65 * dt, 160);
     this.scrollPoints(this.windParticles, forwardSpeed * 1.65 * dt, 110);
 
-    // 8. Calm breathing rate gently deepens sky tranquility within active theme (zero-GC)
+    // 8. Calm breathing rate gently deepens sky tranquility & warms wingtip silk (zero-GC)
     const theme = SKY_THEMES[this.currentSkyTheme];
     const calmFactor =
       inp.breathingRatePerMin !== null
@@ -859,6 +863,13 @@ export class DuskCanyonWorld {
     this.scratchTopA.setHex(theme.top);
     this.scratchTopB.setHex(theme.topCalm);
     this.skyUniforms.uTopColor.value.lerpColors(this.scratchTopA, this.scratchTopB, calmFactor);
+
+    const silkWarmth = inp.breathingRatePerMin !== null ? calmFactor * 0.55 : 0;
+    this.scratchTrailBase.setHex(PAPER_PALETTES[this.currentPaperColor].trail);
+    this.leftTrailMat.color.lerpColors(this.scratchTrailBase, this.scratchTrailGold, silkWarmth);
+    this.rightTrailMat.color.copy(this.leftTrailMat.color);
+    this.leftTrailMat.opacity = 0.48 + silkWarmth * 0.3;
+    this.rightTrailMat.opacity = this.leftTrailMat.opacity;
   }
 
   private igniteNearbyLanterns(radius: number): void {

@@ -109,6 +109,7 @@ export interface SavedPostcard {
   durationSec: number;
   breaths: number;
   lanternsLit: number;
+  handsFreeVerified?: boolean;
   pngDataUrl: string;
 }
 

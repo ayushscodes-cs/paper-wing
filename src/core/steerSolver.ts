@@ -60,22 +60,29 @@ export class LandmarkSteerSolver {
 
   reset(): void {
     this.bank = 0;
+    this.cal.neutralRollDeg = 0;
+    this.cal.neutralYaw = 0;
     this.eyesClosedSinceMs = null;
     this.eyesResting = false;
     this.restCharge = 0;
     this.earRatio = 1;
   }
 
+  /** Immediately snap neutral center to the user's current head pose and zero lateral bank */
+  recenterTo(rollDeg: number, yawNorm: number): void {
+    this.cal.neutralRollDeg = rollDeg;
+    this.cal.neutralYaw = yawNorm;
+    this.bank = 0;
+  }
+
   push(geom: LandmarkGeometry, tMs: number): SteerState {
     let rawTarget = 0;
 
     if (this.cal.mode === 'roll') {
-      // Mirrored webcam view: tilting head left raises rollDeg positively, so negate to bank left
+      // Mirrored webcam view: tilting head left raises rollDeg positively, so negate to bank left.
+      // Never mutate neutralRollDeg during flight so slow tilts can never drag the center point sideways.
       const deltaDeg = geom.rollDeg - this.cal.neutralRollDeg;
-      if (Math.abs(deltaDeg) <= this.cal.deadzoneDeg) {
-        // Gentle posture-drift recentering while head is held relaxed near neutral
-        this.cal.neutralRollDeg = this.cal.neutralRollDeg * 0.985 + geom.rollDeg * 0.015;
-      } else {
+      if (Math.abs(deltaDeg) > this.cal.deadzoneDeg) {
         const effective = Math.sign(deltaDeg) * (Math.abs(deltaDeg) - this.cal.deadzoneDeg);
         const denom = Math.max(4, this.cal.rollMaxDeg - this.cal.deadzoneDeg);
         rawTarget = Math.max(-1, Math.min(1, -effective / denom));
@@ -90,8 +97,11 @@ export class LandmarkSteerSolver {
       }
     }
 
-    // Smooth banking with gentle inertia
+    // Smooth banking with gentle inertia, snapping cleanly to exact 0 inside deadzone
     this.bank = this.bank * 0.8 + rawTarget * 0.2;
+    if (rawTarget === 0 && Math.abs(this.bank) < 0.015) {
+      this.bank = 0;
+    }
 
     // Eye Aspect Ratio vs personal open-eye baseline
     const baseEar = Math.max(0.15, this.cal.openEar);

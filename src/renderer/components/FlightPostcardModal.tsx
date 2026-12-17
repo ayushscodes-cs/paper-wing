@@ -7,6 +7,7 @@ interface FlightPostcardModalProps {
   durationSec: number;
   breaths: number;
   lanternsLit: number;
+  handsFreeVerified: boolean;
   modeLabel: string;
   skyTheme: SkyTheme;
   onKeep: (card: SavedPostcard) => Promise<void>;
@@ -23,6 +24,7 @@ export const FlightPostcardModal: React.FC<FlightPostcardModalProps> = ({
   durationSec,
   breaths,
   lanternsLit,
+  handsFreeVerified,
   modeLabel,
   skyTheme,
   onKeep,
@@ -166,7 +168,7 @@ export const FlightPostcardModal: React.FC<FlightPostcardModalProps> = ({
     ctx.lineTo(last.x, last.y);
     ctx.stroke();
 
-    // Golden lantern star bursts sitting EXACTLY on the quadratic Bezier curve B(0.5)
+    // Golden lantern dots sitting EXACTLY on the quadratic Bezier curve midpoint B(0.5)
     for (let i = 0; i < smoothPts.length; i++) {
       const pt = smoothPts[i];
       if (!pt.chime) continue;
@@ -181,9 +183,9 @@ export const FlightPostcardModal: React.FC<FlightPostcardModalProps> = ({
         dotX = 0.25 * prevMidX + 0.5 * pt.x + 0.25 * nextMidX;
         dotY = 0.25 * prevMidY + 0.5 * pt.y + 0.25 * nextMidY;
       }
-      ctx.fillStyle = '#ffe5a3';
+      ctx.fillStyle = '#ffd680';
       ctx.beginPath();
-      ctx.arc(dotX, dotY, 7.5, 0, Math.PI * 2);
+      ctx.arc(dotX, dotY, 6.8, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -221,8 +223,30 @@ export const FlightPostcardModal: React.FC<FlightPostcardModalProps> = ({
       footerY + 78
     );
 
+    // Minimalist airmail postal seal aligned cleanly beside the title row (zero risk of overlapping stats)
+    if (handsFreeVerified) {
+      ctx.save();
+      const sealX = W - pad - 96;
+      const sealY = footerY - 11;
+      ctx.strokeStyle = '#c46a2e';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(sealX - 94, sealY - 21, 188, 42, 21);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(196, 106, 46, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(sealX - 89, sealY - 16, 178, 32, 16);
+      ctx.stroke();
+      ctx.fillStyle = '#b95e22';
+      ctx.font = '700 14px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('100% HANDS-FREE', sealX, sealY + 5);
+      ctx.restore();
+    }
+
     setPngUrl(canvas.toDataURL('image/png'));
-  }, [pathPoints, durationSec, breaths, lanternsLit, modeLabel, skyTheme]);
+  }, [pathPoints, durationSec, breaths, lanternsLit, handsFreeVerified, modeLabel, skyTheme]);
 
   const handleKeep = async () => {
     if (!pngUrl || kept) return;
@@ -233,6 +257,7 @@ export const FlightPostcardModal: React.FC<FlightPostcardModalProps> = ({
       durationSec: Math.round(durationSec),
       breaths,
       lanternsLit,
+      handsFreeVerified,
       pngDataUrl: pngUrl,
     });
     setKept(true);

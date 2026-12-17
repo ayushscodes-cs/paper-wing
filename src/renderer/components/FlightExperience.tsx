@@ -37,6 +37,7 @@ interface CompletedFlightSummary {
   durationSec: number;
   breaths: number;
   lanternsLit: number;
+  handsFreeVerified: boolean;
   modeLabel: string;
 }
 
@@ -57,6 +58,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   const [timedMinutes, setTimedMinutes] = useState<number>(2);
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [mirrorMode, setMirrorMode] = useState<MirrorMode>('blur');
+  const [showSignalHairline, setShowSignalHairline] = useState(true);
   const [muted, setMuted] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [validation, setValidation] = useState<ValidationEvent | null>(null);
@@ -83,6 +85,9 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
     pulseBpm: null as number | null,
     breathingRate: null as number | null,
     breathReady: false,
+    manualKeys: 0,
+    manualClicks: 0,
+    hairlinePts: [] as number[],
   });
 
   // Keyboard fallback & flight session refs
@@ -104,7 +109,12 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   const autoLandTriggeredRef = useRef(false);
 
   const flightStartMsRef = useRef<number>(0);
-  const calSamplesRef = useRef<{ roll: number[]; yaw: number[]; ear: number[]; done: boolean }>({
+  const manualKeysRef = useRef<number>(0);
+  const manualClicksRef = useRef<number>(0);
+  const hairlineBufRef = useRef<number[]>([]);
+  const latestLandmarksRef = useRef<{ rollDeg: number; yawNorm: number } | null>(null);
+  const calSamplesRef = useRef<{ startedAtMs: number; roll: number[]; yaw: number[]; ear: number[]; done: boolean }>({
+    startedAtMs: 0,
     roll: [],
     yaw: [],
     ear: [],
@@ -186,18 +196,20 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
       const chimeFired = Boolean(pendingSmileChimeRef.current || kbChimeQueuedRef.current);
       pendingSmileChimeRef.current = false;
       kbChimeQueuedRef.current = false;
+      // Hold glider rock-steady at dead-center while initial neutral head calibration is completing
+      const activeBank = activeMode === 'live' && !calSamplesRef.current.done ? 0 : snap.steer.bank;
 
       world.setInput({
         altitudeTarget: snap.breath.altitudeTarget,
         liftVelocity: snap.breath.liftVelocity,
-        bank: snap.steer.bank,
+        bank: activeBank,
         smileCharge: snap.smile.charge,
         chimeFired,
         beatGlow: snap.vitals.beatGlow,
         breathingRatePerMin: snap.vitals.breathingRatePerMin,
         eyesResting: snap.steer.eyesResting,
       });
-      audio.updateFlight(snap.breath.altitudeTarget, snap.breath.liftVelocity, snap.steer.bank);
+      audio.updateFlight(snap.breath.altitudeTarget, snap.breath.liftVelocity, activeBank);
       if (chimeFired) audio.playChime(2);
     }, 33);
 
@@ -233,6 +245,9 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
           pulseBpm: v.pulseBpm,
           breathingRate: v.breathingRatePerMin,
           breathReady: b.ready,
+          manualKeys: manualKeysRef.current,
+          manualClicks: manualClicksRef.current,
+          hairlinePts: [...hairlineBufRef.current],
         }));
       }
     }, 250);
@@ -247,20 +262,45 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
     };
   }, []);
 
-  // Keyboard fallback & Esc stop shortcut
+  // Keyboard fallback & honest hands-free input counter
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'ArrowUp' || e.code === 'KeyW') keysRef.current.up = true;
-      if (e.code === 'ArrowDown' || e.code === 'KeyS') keysRef.current.down = true;
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysRef.current.left = true;
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') keysRef.current.right = true;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        keysRef.current.up = true;
+        if (modeRef.current === 'live' && !e.repeat) manualKeysRef.current++;
+      }
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        keysRef.current.down = true;
+        if (modeRef.current === 'live' && !e.repeat) manualKeysRef.current++;
+      }
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        keysRef.current.left = true;
+        if (modeRef.current === 'live' && !e.repeat) manualKeysRef.current++;
+      }
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        keysRef.current.right = true;
+        if (modeRef.current === 'live' && !e.repeat) manualKeysRef.current++;
+      }
       if (e.code === 'Space' && modeRef.current !== 'idle') {
         e.preventDefault();
         kbChimeQueuedRef.current = true;
+        if (modeRef.current === 'live' && !e.repeat) manualKeysRef.current++;
       }
-      if (e.code === 'KeyC' && modeRef.current === 'live') {
-        calSamplesRef.current = { roll: [], yaw: [], ear: [], done: false };
-        setCalibrating(true);
+      if (e.code === 'KeyH' && (modeRef.current === 'live' || modeRef.current === 'replay') && !e.repeat) {
+        setShowSignalHairline((v) => !v);
+      }
+      if (e.code === 'KeyC' && modeRef.current === 'live' && !e.repeat) {
+        if (latestLandmarksRef.current) {
+          engineRef.current.steerSolver.recenterTo(
+            latestLandmarksRef.current.rollDeg,
+            latestLandmarksRef.current.yawNorm
+          );
+          calSamplesRef.current.done = true;
+          setCalibrating(false);
+        } else {
+          calSamplesRef.current = { startedAtMs: performance.now(), roll: [], yaw: [], ear: [], done: false };
+          setCalibrating(true);
+        }
       }
       if (e.code === 'Escape' && modeRef.current !== 'idle') {
         void handleStopFlight();
@@ -285,30 +325,51 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
     const unsubs = [
       window.paperWing.onNativePacket((pkt) => {
         if (modeRef.current !== 'live') return;
+        const now = performance.now();
 
-        // Silent 2.5-second personal neutral calibration (skip first 10 frames while settling after clicking)
+        if (pkt.landmarks && pkt.landmarks.stable) {
+          latestLandmarksRef.current = {
+            rollDeg: pkt.landmarks.rollDeg,
+            yawNorm: pkt.landmarks.yawNorm,
+          };
+        }
+
+        // Time-based 2.2-second neutral calibration:
+        // Ignore the first 0.8s while your hand moves off the mouse, then take median over 0.8s..2.2s
         const cal = calSamplesRef.current;
         if (!cal.done && pkt.landmarks && pkt.landmarks.stable) {
-          cal.roll.push(pkt.landmarks.rollDeg);
-          cal.yaw.push(pkt.landmarks.yawNorm);
-          if (pkt.landmarks.earAvg > 0.14) cal.ear.push(pkt.landmarks.earAvg);
+          if (cal.startedAtMs === 0) cal.startedAtMs = now;
+          const elapsed = now - cal.startedAtMs;
+          if (elapsed >= 800) {
+            cal.roll.push(pkt.landmarks.rollDeg);
+            cal.yaw.push(pkt.landmarks.yawNorm);
+            if (pkt.landmarks.earAvg > 0.14) cal.ear.push(pkt.landmarks.earAvg);
+          }
 
-          if (cal.roll.length >= 35) {
+          if (elapsed >= 2200 && cal.roll.length >= 12) {
             const med = (arr: number[]) => {
               const s = [...arr].sort((a, b) => a - b);
               return s[Math.floor(s.length / 2)] ?? 0;
             };
+            // Clamp calibrated neutral to sane straight-head bounds so leaning while clicking Start can never skew steering
+            const nRoll = Math.max(-4.0, Math.min(4.0, med(cal.roll)));
+            const nYaw = Math.max(-0.08, Math.min(0.08, med(cal.yaw)));
             engineRef.current.setCalibration({
-              neutralRollDeg: med(cal.roll.slice(10)),
-              neutralYaw: med(cal.yaw.slice(10)),
+              neutralRollDeg: nRoll,
+              neutralYaw: nYaw,
               openEar: cal.ear.length > 5 ? med(cal.ear) : 0.26,
             });
+            engineRef.current.steerSolver.recenterTo(nRoll, nYaw);
             cal.done = true;
             setCalibrating(false);
           }
         }
 
-        const snap = engineRef.current.ingestPacket(pkt, performance.now());
+        const snap = engineRef.current.ingestPacket(pkt, now);
+        if (pkt.upperTrace.length > 0) {
+          hairlineBufRef.current.push(snap.breath.altitudeTarget);
+          if (hairlineBufRef.current.length > 48) hairlineBufRef.current.shift();
+        }
         if (snap.smile.chimeFired) {
           // Latch chime immediately so subsequent non-expression packets can never swallow it!
           pendingSmileChimeRef.current = true;
@@ -378,6 +439,10 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   }, []);
 
   const resetFlightUi = () => {
+    manualKeysRef.current = 0;
+    manualClicksRef.current = 0;
+    hairlineBufRef.current = [];
+    latestLandmarksRef.current = null;
     setHud({
       lanterns: 0,
       breaths: 0,
@@ -389,6 +454,9 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
       pulseBpm: null,
       breathingRate: null,
       breathReady: false,
+      manualKeys: 0,
+      manualClicks: 0,
+      hairlinePts: [],
     });
     setPostcardSummary(null);
     autoLandTriggeredRef.current = false;
@@ -401,7 +469,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
     resetFlightUi();
     engineRef.current.reset();
     engineRef.current.setCalibration({ mode: steerMode });
-    calSamplesRef.current = { roll: [], yaw: [], ear: [], done: false };
+    calSamplesRef.current = { startedAtMs: 0, roll: [], yaw: [], ear: [], done: false };
     retryCountRef.current = 0;
     pendingSmileChimeRef.current = false;
     setReconnecting(false);
@@ -443,6 +511,10 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
     const player = new JsonlReplayPlayer(content, {
       onPacket: (pkt, tMs) => {
         const snap = engineRef.current.ingestPacket(pkt, tMs);
+        if (pkt.upperTrace.length > 0) {
+          hairlineBufRef.current.push(snap.breath.altitudeTarget);
+          if (hairlineBufRef.current.length > 48) hairlineBufRef.current.shift();
+        }
         if (snap.smile.chimeFired) pendingSmileChimeRef.current = true;
         latestSnapRef.current = snap;
       },
@@ -470,6 +542,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
     const pathSnapshot = [...engineRef.current.getFlightPath()];
     const breathSnapshot = engineRef.current.breathSolver.getState().breathCount;
     const lanternSnapshot = worldRef.current?.getLanternsLit() ?? 0;
+    const handsFreeSnapshot = prevMode === 'live' && manualKeysRef.current === 0 && manualClicksRef.current === 0;
 
     // 1. Immediately release camera & fade out audio (zero privacy delay!)
     replayRef.current?.stop();
@@ -495,6 +568,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
           durationSec: elapsedSec,
           breaths: breathSnapshot,
           lanternsLit: lanternSnapshot,
+          handsFreeVerified: handsFreeSnapshot,
           modeLabel: prevMode === 'live' ? 'Live SmartSpectra SDK' : 'Recorded SDK Replay',
         });
       } else {
@@ -538,9 +612,27 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
     return 'Tilt gently to bank · Smile to light lanterns';
   })();
 
+  const hairlineSvgPath = (() => {
+    const pts = hud.hairlinePts;
+    if (pts.length < 2) return '';
+    return pts
+      .map((v, i) => {
+        const x = (i / (pts.length - 1)) * 96;
+        const y = 18 - Math.max(0, Math.min(1, v)) * 16;
+        return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(' ');
+  })();
+
   return (
     <div className="flight-viewport">
-      <div ref={mountRef} className="flight-canvas-mount" />
+      <div
+        ref={mountRef}
+        className="flight-canvas-mount"
+        onMouseDown={() => {
+          if (modeRef.current === 'live') manualClicksRef.current++;
+        }}
+      />
 
       {/* Minimal Top HUD Bar */}
       <div className="flight-topbar">
@@ -730,6 +822,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
           durationSec={postcardSummary.durationSec}
           breaths={postcardSummary.breaths}
           lanternsLit={postcardSummary.lanternsLit}
+          handsFreeVerified={postcardSummary.handsFreeVerified}
           modeLabel={postcardSummary.modeLabel}
           skyTheme={prefs.skyTheme}
           onKeep={handleKeepPostcard}
@@ -774,6 +867,11 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
         <div className="flight-whisper-bar">
           <div className="whisper-pill">
             <span className="breath-orb" style={{ transform: `scale(${0.75 + hud.altitude * 0.55})` }} />
+            {showSignalHairline && hairlineSvgPath && !landingAnim && (
+              <svg viewBox="0 0 96 20" className="breath-hairline" aria-label="Live breathing wave">
+                <path d={hairlineSvgPath} fill="none" stroke="#ffd685" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            )}
             <span>{landingAnim ? 'Camera released — resting gently on the river…' : whisperText}</span>
             {!landingAnim && hud.smileCharge > 0.05 && (
               <span className="smile-badge">Smile Chime {Math.round(hud.smileCharge * 100)}%</span>
@@ -782,25 +880,46 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
         </div>
       )}
 
-      {/* Optional Hands-Free Corner Mirror (Live mode only) */}
-      {mode === 'live' && (
+      {/* Optional Hands-Free Corner Mirror + Honest Zero-Input Proof Pill (Live) + Wave Toggle (Live & Replay) */}
+      {(mode === 'live' || mode === 'replay') && (
         <div className="corner-mirror-wrap">
-          {mirrorMode !== 'hidden' && (
+          {mode === 'live' && mirrorMode !== 'hidden' && (
             <canvas
               ref={mirrorCanvasRef}
               className={`corner-mirror-canvas ${mirrorMode === 'blur' ? 'video-blurred' : 'video-clear'}`}
             />
           )}
+          {mode === 'live' && (
+            <div
+              className={`handsfree-proof-pill ${
+                hud.manualKeys === 0 && hud.manualClicks === 0 ? '' : 'handsfree-proof-assisted'
+              }`}
+              title="Tracks any flight keypresses or canvas clicks during live flight"
+            >
+              {hud.manualKeys === 0 && hud.manualClicks === 0 ? 'Hands-Free' : 'Assisted'} · Keys {hud.manualKeys} ·
+              Clicks {hud.manualClicks}
+            </div>
+          )}
           <div className="corner-mirror-controls">
             <button
               type="button"
               className="mirror-chip"
-              onClick={() =>
-                setMirrorMode((m) => (m === 'blur' ? 'clear' : m === 'clear' ? 'hidden' : 'blur'))
-              }
+              onClick={() => setShowSignalHairline((v) => !v)}
+              title="Toggle live chest-breathing wave hairline (H)"
             >
-              Mirror: {mirrorMode === 'blur' ? 'Blurred' : mirrorMode === 'clear' ? 'Clear' : 'Hidden'}
+              Wave: {showSignalHairline ? 'On' : 'Off'}
             </button>
+            {mode === 'live' && (
+              <button
+                type="button"
+                className="mirror-chip"
+                onClick={() =>
+                  setMirrorMode((m) => (m === 'blur' ? 'clear' : m === 'clear' ? 'hidden' : 'blur'))
+                }
+              >
+                Mirror: {mirrorMode === 'blur' ? 'Blurred' : mirrorMode === 'clear' ? 'Clear' : 'Hidden'}
+              </button>
+            )}
           </div>
         </div>
       )}
