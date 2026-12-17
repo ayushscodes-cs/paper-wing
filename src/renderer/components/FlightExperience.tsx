@@ -745,7 +745,40 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
       {/* Minimal Top HUD Bar */}
       <div className="flight-topbar">
         <div className="flight-brand">
-          <span className="brand-title">Paper Wing</span>
+          <div className="brand-mark" aria-label="Paper Wing">
+            <span className="brand-title">Paper Wing</span>
+            <svg
+              className="brand-origami-swoosh"
+              viewBox="0 0 156 26"
+              fill="none"
+              aria-hidden="true"
+            >
+              {/* Delicate single-stroke wind ribbon curving beneath the wordmark into the glider */}
+              <path
+                d="M2 20.5 C 42 24.5, 96 22.5, 132 12.5"
+                stroke="var(--accent-amber-deep)"
+                strokeWidth="1.35"
+                strokeLinecap="round"
+                opacity="0.88"
+              />
+              {/* Crisp minimal folded origami glider silhouette */}
+              <path
+                d="M154 4.5 L131 11.2 L139.2 14.2 Z"
+                fill="#fff6ea"
+                fillOpacity="0.92"
+              />
+              <path
+                d="M154 4.5 L139.2 14.2 L143.8 18.8 Z"
+                fill="var(--accent-amber)"
+                fillOpacity="0.88"
+              />
+              <path
+                d="M139.2 14.2 L137.4 18.2 L141.6 16.5 Z"
+                fill="#fff6ea"
+                fillOpacity="0.55"
+              />
+            </svg>
+          </div>
           {mode === 'live' && <span className="badge-live">CAMERA ON · {nativeFps || '…'} FPS</span>}
           {mode === 'replay' && <span className="badge-replay">RECORDED SDK REPLAY (NOT LIVE)</span>}
           {mode === 'keyboard' && <span className="badge-replay">KEYBOARD FALLBACK</span>}
@@ -843,17 +876,25 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
                   <span>Pulse fireflies to heartbeat</span>
                 </label>
 
-                <label className="check-row" style={{ alignItems: 'center' }}>
-                  <span>Steer by:</span>
-                  <select
-                    value={steerMode}
-                    onChange={(e) => setSteerMode(e.target.value as 'roll' | 'yaw')}
-                    style={{ padding: '3px 7px', borderRadius: 6, border: '1px solid #dfd2c0' }}
-                  >
-                    <option value="roll">Head Tilt (Roll)</option>
-                    <option value="yaw">Head Turn (Yaw)</option>
-                  </select>
-                </label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Steer by:</span>
+                  <div className="duration-pills" role="group" aria-label="Head steering mode">
+                    <button
+                      type="button"
+                      className={`dur-pill ${steerMode === 'roll' ? 'dur-pill-active' : ''}`}
+                      onClick={() => setSteerMode('roll')}
+                    >
+                      Head Tilt
+                    </button>
+                    <button
+                      type="button"
+                      className={`dur-pill ${steerMode === 'yaw' ? 'dur-pill-active' : ''}`}
+                      onClick={() => setSteerMode('yaw')}
+                    >
+                      Head Turn
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <div className="welcome-options-row">

@@ -3,14 +3,14 @@
   --bg-dusk: #1c1824;
   --bg-shell: linear-gradient(160deg, #211c2b 0%, #342538 55%, #4a313c 100%);
   --surface-paper: #f7f1e7;
-  --surface-card: rgba(247, 241, 231, 0.96);
-  --surface-elevated: #fffaf3;
-  --surface-soft: #efe6d8;
-  --surface-pill-bg: #e5d8c6;
-  --surface-input: #ffffff;
-  --ink-heading: #3b2216;
-  --ink-primary: #2d2320;
-  --ink-muted: #706158;
+  --surface-card: rgba(250, 244, 235, 0.44);
+  --surface-elevated: rgba(255, 250, 243, 0.62);
+  --surface-soft: rgba(244, 236, 224, 0.34);
+  --surface-pill-bg: rgba(235, 223, 206, 0.56);
+  --surface-input: rgba(255, 255, 255, 0.78);
+  --ink-heading: #2b160c;
+  --ink-primary: #1f1613;
+  --ink-muted: #4b3d35;
   --ink-on-accent: #ffffff;
   --accent-amber: #d97a3a;
   --accent-amber-deep: #b95e22;
@@ -23,14 +23,14 @@
 [data-ui-theme='sage'] {
   --bg-shell: linear-gradient(160deg, #16241f 0%, #22382f 55%, #2d473d 100%);
   --surface-paper: #f0f5f0;
-  --surface-card: rgba(240, 245, 240, 0.96);
-  --surface-elevated: #f9fcf9;
-  --surface-soft: #e3ece4;
-  --surface-pill-bg: #d4e3d6;
-  --surface-input: #ffffff;
-  --ink-heading: #193b2e;
-  --ink-primary: #21322b;
-  --ink-muted: #556d63;
+  --surface-card: rgba(242, 248, 243, 0.44);
+  --surface-elevated: rgba(249, 253, 250, 0.62);
+  --surface-soft: rgba(232, 242, 234, 0.34);
+  --surface-pill-bg: rgba(218, 233, 221, 0.56);
+  --surface-input: rgba(255, 255, 255, 0.78);
+  --ink-heading: #102b20;
+  --ink-primary: #16261f;
+  --ink-muted: #385046;
   --ink-on-accent: #ffffff;
   --accent-amber: #3b7a62;
   --accent-amber-deep: #295e4a;
@@ -43,14 +43,14 @@
 [data-ui-theme='porcelain'] {
   --bg-shell: linear-gradient(160deg, #142033 0%, #1f324d 55%, #2b4163 100%);
   --surface-paper: #f2f6fb;
-  --surface-card: rgba(242, 246, 251, 0.96);
-  --surface-elevated: #fafcff;
-  --surface-soft: #e5edf7;
-  --surface-pill-bg: #d5e1f0;
-  --surface-input: #ffffff;
-  --ink-heading: #1a3159;
-  --ink-primary: #202b3d;
-  --ink-muted: #586982;
+  --surface-card: rgba(242, 247, 253, 0.44);
+  --surface-elevated: rgba(250, 252, 255, 0.62);
+  --surface-soft: rgba(232, 240, 250, 0.34);
+  --surface-pill-bg: rgba(216, 229, 245, 0.56);
+  --surface-input: rgba(255, 255, 255, 0.78);
+  --ink-heading: #102344;
+  --ink-primary: #162030;
+  --ink-muted: #3b4d68;
   --ink-on-accent: #ffffff;
   --accent-amber: #3962a8;
   --accent-amber-deep: #284b8a;
@@ -63,14 +63,14 @@
 [data-ui-theme='sakura'] {
   --bg-shell: linear-gradient(160deg, #2b1921 0%, #422532 55%, #573140 100%);
   --surface-paper: #faf0f2;
-  --surface-card: rgba(250, 240, 242, 0.96);
-  --surface-elevated: #fff9fa;
-  --surface-soft: #f2e1e5;
-  --surface-pill-bg: #e7cfd5;
-  --surface-input: #ffffff;
-  --ink-heading: #592033;
-  --ink-primary: #362229;
-  --ink-muted: #7c5c66;
+  --surface-card: rgba(252, 242, 244, 0.44);
+  --surface-elevated: rgba(255, 249, 250, 0.62);
+  --surface-soft: rgba(245, 230, 234, 0.34);
+  --surface-pill-bg: rgba(235, 212, 218, 0.56);
+  --surface-input: rgba(255, 255, 255, 0.78);
+  --ink-heading: #421423;
+  --ink-primary: #26161c;
+  --ink-muted: #5c3f49;
   --ink-on-accent: #ffffff;
   --accent-amber: #b8566d;
   --accent-amber-deep: #963d53;
@@ -83,9 +83,9 @@
 [data-ui-theme='midnight'] {
   --bg-shell: linear-gradient(160deg, #0b1020 0%, #131c34 55%, #1b2847 100%);
   --surface-paper: #161d31;
-  --surface-card: rgba(20, 27, 46, 0.95);
-  --surface-elevated: #222e4d;
-  --surface-soft: #1b243d;
+  --surface-card: rgba(18, 25, 44, 0.56);
+  --surface-elevated: rgba(34, 46, 77, 0.68);
+  --surface-soft: rgba(22, 31, 56, 0.46);
   --surface-pill-bg: #12192d;
   --surface-input: #101628;
   --ink-heading: #f5d393;
@@ -103,9 +103,9 @@
 [data-ui-theme='twilight'] {
   --bg-shell: linear-gradient(160deg, #160e1d 0%, #261830 55%, #382140 100%);
   --surface-paper: #24182b;
-  --surface-card: rgba(36, 23, 44, 0.95);
-  --surface-elevated: #3a2647;
-  --surface-soft: #2d1e38;
+  --surface-card: rgba(34, 21, 42, 0.56);
+  --surface-elevated: rgba(58, 38, 71, 0.68);
+  --surface-soft: rgba(42, 27, 52, 0.46);
   --surface-pill-bg: #1f1428;
   --surface-input: #191021;
   --ink-heading: #ffbfa0;
@@ -123,9 +123,9 @@
 [data-ui-theme='obsidian'] {
   --bg-shell: linear-gradient(160deg, #0b1314 0%, #122022 55%, #1a2d30 100%);
   --surface-paper: #131d1e;
-  --surface-card: rgba(18, 29, 31, 0.95);
-  --surface-elevated: #1e3235;
-  --surface-soft: #172628;
+  --surface-card: rgba(15, 26, 28, 0.56);
+  --surface-elevated: rgba(28, 48, 51, 0.68);
+  --surface-soft: rgba(20, 35, 37, 0.46);
   --surface-pill-bg: #101a1b;
   --surface-input: #0e1617;
   --ink-heading: #9be8d0;
@@ -143,9 +143,9 @@
 [data-ui-theme='espresso'] {
   --bg-shell: linear-gradient(160deg, #140f0d 0%, #241b17 55%, #332620 100%);
   --surface-paper: #211916;
-  --surface-card: rgba(33, 25, 22, 0.95);
-  --surface-elevated: #362923;
-  --surface-soft: #2a201b;
+  --surface-card: rgba(31, 23, 20, 0.56);
+  --surface-elevated: rgba(54, 41, 35, 0.68);
+  --surface-soft: rgba(40, 30, 25, 0.46);
   --surface-pill-bg: #1b1411;
   --surface-input: #16100e;
   --ink-heading: #f5ca8a;
@@ -300,6 +300,15 @@ body {
   background: var(--surface-input);
   color: var(--ink-primary);
   font-size: 13px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.key-entry input:focus,
+.welcome-card select:focus,
+.probe-shell select:focus {
+  outline: none;
+  border-color: var(--accent-amber) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-amber) 34%, transparent);
 }
 
 .privacy-box {
@@ -316,10 +325,56 @@ body {
 .check-row {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   font-size: 12.5px;
-  line-height: 1.4;
+  line-height: 1.45;
   cursor: pointer;
+}
+
+.check-row input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  margin: 1px 0 0;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-warm);
+  background: var(--surface-input);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
+}
+
+.check-row input[type='checkbox']::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  border: solid var(--ink-on-accent);
+  border-width: 0 2.2px 2.2px 0;
+  transform: rotate(42deg) scale(0);
+  margin-bottom: 2px;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.check-row:hover input[type='checkbox']:not(:checked) {
+  border-color: var(--accent-amber);
+}
+
+.check-row input[type='checkbox']:checked {
+  background: var(--accent-amber);
+  border-color: var(--accent-amber);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent-amber) 38%, transparent);
+}
+
+.check-row input[type='checkbox']:checked::after {
+  transform: rotate(42deg) scale(1);
+}
+
+.check-row input[type='checkbox']:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--accent-amber) 40%, transparent);
 }
 
 .action-row {
@@ -336,7 +391,22 @@ button {
   font-weight: 600;
   font-size: 13px;
   padding: 9px 15px;
-  transition: opacity 0.15s ease, transform 0.1s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    opacity 0.15s ease;
+  will-change: transform;
+}
+
+button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(8, 5, 16, 0.22);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+  box-shadow: 0 2px 6px rgba(8, 5, 16, 0.16);
 }
 
 button:disabled {
@@ -561,12 +631,32 @@ button:disabled {
   pointer-events: auto;
 }
 
+.brand-mark {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-right: 28px;
+  line-height: 1;
+}
+
 .brand-title {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 600;
+  letter-spacing: 0.02em;
   color: #fff6ea;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.48);
+}
+
+.brand-origami-swoosh {
+  width: 146px;
+  height: 24px;
+  margin-top: -8px;
+  margin-left: -2px;
+  overflow: visible;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+  pointer-events: none;
 }
 
 .badge-live {
@@ -630,13 +720,15 @@ button:disabled {
 .welcome-card {
   width: 100%;
   max-width: 560px;
-  background: var(--surface-card);
+  background-color: var(--surface-card);
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 46%, rgba(255, 255, 255, 0) 100%);
   color: var(--ink-primary);
-  backdrop-filter: blur(12px);
-  border-radius: 20px;
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  border-radius: 22px;
   padding: 28px 30px;
-  box-shadow: 0 24px 60px rgba(8, 5, 16, 0.45);
-  border: 1px solid var(--border-card);
+  box-shadow: 0 30px 72px rgba(6, 4, 14, 0.44), inset 0 1px 1px rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.28);
 }
 
 .pause-card {
@@ -1046,13 +1138,17 @@ button:disabled {
   max-width: 92vw;
   height: 100%;
   overflow-y: auto;
-  background: var(--surface-card);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-warm) transparent;
+  background-color: var(--surface-card);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 44%, rgba(255, 255, 255, 0) 100%);
   color: var(--ink-primary);
-  backdrop-filter: blur(12px);
-  border-radius: 18px;
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  border-radius: 20px;
   padding: 20px 22px;
-  box-shadow: -12px 16px 48px rgba(8, 5, 16, 0.42);
-  border: 1px solid var(--border-card);
+  box-shadow: -16px 22px 60px rgba(6, 4, 14, 0.44), inset 0 1px 1px rgba(255, 255, 255, 0.3), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.28);
 }
 
 .preview-pill {
