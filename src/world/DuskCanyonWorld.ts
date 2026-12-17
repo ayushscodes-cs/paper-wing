@@ -22,6 +22,8 @@ export interface WorldInputFrame {
 
 export interface WorldCallbacks {
   onLanternLit?: (totalLit: number) => void;
+  /** VSync-locked per-frame simulation hook (eliminates async setInterval beat jitter) */
+  onBeforeFrame?: (dtSec: number, nowMs: number) => void;
 }
 
 interface LanternEntity {
@@ -186,8 +188,13 @@ export class DuskCanyonWorld {
   private readonly scratchTrailBase = new THREE.Color();
   private readonly scratchTrailGold = new THREE.Color(0xffe094);
 
-  // World entities
+  // World entities & shared GPU geometries/textures
   private canyonSegments: THREE.Group[] = [];
+  private sharedConeNear!: THREE.ConeGeometry;
+  private sharedConeFar!: THREE.ConeGeometry;
+  private sharedLanternBodyGeo!: THREE.CylinderGeometry;
+  private sharedLanternHaloGeo!: THREE.SphereGeometry;
+  private sharedGlowTex!: THREE.CanvasTexture;
   private lanterns: LanternEntity[] = [];
   private lanternsLit = 0;
   private firefliesMat: THREE.PointsMaterial;
@@ -220,7 +227,12 @@ export class DuskCanyonWorld {
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 240);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+    });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     this.renderer.setSize(width, height);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -261,7 +273,13 @@ export class DuskCanyonWorld {
     // 2. Tranquil Canyon River
     this.scene.add(this.createRiver());
 
-    // 3. Endless Layered Canyon Ridges (shared materials for instant theme switching)
+    // 3. Endless Layered Canyon Ridges (shared unit geometries + shared materials to cut 94+ GPU buffers)
+    this.sharedConeNear = new THREE.ConeGeometry(1, 1, 5);
+    this.sharedConeFar = new THREE.ConeGeometry(1, 1, 6);
+    this.sharedLanternBodyGeo = new THREE.CylinderGeometry(0.42, 0.34, 0.92, 8, 1, false);
+    this.sharedLanternHaloGeo = new THREE.SphereGeometry(0.95, 10, 10);
+    this.sharedGlowTex = this.createGlowTexture();
+
     this.ridgeMatNear = new THREE.MeshStandardMaterial({
       color: 0x3b253c,
       roughness: 0.92,
@@ -428,14 +446,17 @@ export class DuskCanyonWorld {
         const peakH = 15 + Math.abs(hash) * 20;
         const radius = 14 + Math.abs(Math.cos(seed + i * 2.1)) * 9;
 
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(radius, peakH, 5), ridgeMatNear);
+        const cone = new THREE.Mesh(this.sharedConeNear, ridgeMatNear);
+        cone.scale.set(radius, peakH, radius);
         cone.position.set(side * (23 + Math.abs(hash) * 8), peakH * 0.42 - 2, zLocal);
         cone.rotation.y = hash * Math.PI;
         group.add(cone);
 
         // Outer silhouette ridge behind it
         const farH = peakH + 14;
-        const farCone = new THREE.Mesh(new THREE.ConeGeometry(radius * 1.4, farH, 6), ridgeMatFar);
+        const farRadius = radius * 1.4;
+        const farCone = new THREE.Mesh(this.sharedConeFar, ridgeMatFar);
+        farCone.scale.set(farRadius, farH, farRadius);
         farCone.position.set(side * (42 + Math.abs(hash) * 14), farH * 0.42 - 2, zLocal - 6);
         farCone.rotation.y = -hash * Math.PI;
         group.add(farCone);
@@ -584,17 +605,15 @@ export class DuskCanyonWorld {
 
   private createLantern(zPos: number): LanternEntity {
     const group = new THREE.Group();
-    const bodyGeo = new THREE.CylinderGeometry(0.42, 0.34, 0.92, 8, 1, false);
     const bodyMat = new THREE.MeshStandardMaterial({
       color: 0x7a5748,
       emissive: 0x6b3a22,
       emissiveIntensity: 0.45,
       roughness: 0.7,
     });
-    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    const body = new THREE.Mesh(this.sharedLanternBodyGeo, bodyMat);
     group.add(body);
 
-    const haloGeo = new THREE.SphereGeometry(0.95, 12, 12);
     const haloMat = new THREE.MeshBasicMaterial({
       color: 0xffb85c,
       transparent: true,
@@ -602,7 +621,7 @@ export class DuskCanyonWorld {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const halo = new THREE.Mesh(haloGeo, haloMat);
+    const halo = new THREE.Mesh(this.sharedLanternHaloGeo, haloMat);
     group.add(halo);
 
     const xPos = (Math.random() - 0.5) * 18;
@@ -648,7 +667,7 @@ export class DuskCanyonWorld {
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.PointsMaterial({
       color: 0xffd27d,
-      map: this.createGlowTexture(),
+      map: this.sharedGlowTex,
       size: 0.9,
       transparent: true,
       opacity: 0.75,
@@ -670,7 +689,7 @@ export class DuskCanyonWorld {
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.PointsMaterial({
       color: 0xf7e3cc,
-      map: this.createGlowTexture(),
+      map: this.sharedGlowTex,
       size: 0.36,
       transparent: true,
       opacity: 0.42,
@@ -723,8 +742,9 @@ export class DuskCanyonWorld {
     if (this.rafId !== null) return;
     this.lastFrameMs = performance.now();
     const loop = (nowMs: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
+      const dt = Math.min(0.04, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
       this.lastFrameMs = nowMs;
+      this.callbacks.onBeforeFrame?.(dt, nowMs);
       this.step(dt);
       this.renderer.render(this.scene, this.camera);
       this.rafId = requestAnimationFrame(loop);
@@ -767,14 +787,20 @@ export class DuskCanyonWorld {
       const targetBank = inp.eyesResting ? 0 : inp.bank;
       const targetX = Math.max(-7.8, Math.min(7.8, targetBank * 7.8));
 
-      this.gliderX += (targetX - this.gliderX) * Math.min(1, dt * 2.8);
-      this.gliderY += (targetY - this.gliderY) * Math.min(1, dt * 3.4);
+      // Exact framerate-independent exponential damping (1 - e^-k*dt) eliminates VSync jitter
+      const dampX = 1 - Math.exp(-3.2 * dt);
+      const dampY = 1 - Math.exp(-3.8 * dt);
+      const dampRoll = 1 - Math.exp(-7.2 * dt);
+      const dampPitch = 1 - Math.exp(-5.6 * dt);
+
+      this.gliderX += (targetX - this.gliderX) * dampX;
+      this.gliderY += (targetY - this.gliderY) * dampY;
 
       const lateralVel = (targetX - this.gliderX) * 0.22;
       const targetRoll = Math.max(-0.55, Math.min(0.55, -(targetBank * 0.35 + lateralVel * 0.25)));
       const targetPitch = Math.max(-0.28, Math.min(0.32, inp.liftVelocity * 0.36));
-      this.gliderRoll += (targetRoll - this.gliderRoll) * Math.min(1, dt * 6.5);
-      this.gliderPitch += (targetPitch - this.gliderPitch) * Math.min(1, dt * 5.0);
+      this.gliderRoll += (targetRoll - this.gliderRoll) * dampRoll;
+      this.gliderPitch += (targetPitch - this.gliderPitch) * dampPitch;
 
       this.gliderRoot.position.set(this.gliderX, this.gliderY, 0);
       this.gliderRoot.rotation.set(this.gliderPitch, -targetBank * 0.14, this.gliderRoll);
@@ -785,9 +811,11 @@ export class DuskCanyonWorld {
       this.rightWing.rotation.z = wingFlex;
     }
 
-    // 2. Smooth trailing camera
-    this.camera.position.x += (this.gliderX * 0.45 - this.camera.position.x) * Math.min(1, dt * 3.0);
-    this.camera.position.y += (Math.max(1.8, this.gliderY + 2.4) - this.camera.position.y) * Math.min(1, dt * 2.6);
+    // 2. Smooth trailing camera (framerate-independent exponential damping)
+    const camDampX = 1 - Math.exp(-3.2 * dt);
+    const camDampY = 1 - Math.exp(-2.8 * dt);
+    this.camera.position.x += (this.gliderX * 0.45 - this.camera.position.x) * camDampX;
+    this.camera.position.y += (Math.max(1.8, this.gliderY + 2.4) - this.camera.position.y) * camDampY;
     this.camera.lookAt(this.gliderX * 0.55, Math.max(0.2, this.gliderY - 0.2), -26);
 
     // 3. Wingtip breath-path ribbon trails (in-place zero-GC Float32Array shift)
@@ -908,10 +936,11 @@ export class DuskCanyonWorld {
 
   private scrollPoints(points: THREE.Points, dz: number, depth: number): void {
     const pos = points.geometry.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      let z = pos.getZ(i) + dz;
+    const arr = pos.array as Float32Array;
+    for (let i = 2; i < arr.length; i += 3) {
+      let z = arr[i] + dz;
       if (z > 14) z -= depth;
-      pos.setZ(i, z);
+      arr[i] = z;
     }
     pos.needsUpdate = true;
   }

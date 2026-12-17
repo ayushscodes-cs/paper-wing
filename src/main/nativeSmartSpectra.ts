@@ -78,6 +78,7 @@ export class NativeSmartSpectraController {
   private framesThisSecond = 0;
   private fpsInterval: NodeJS.Timeout | null = null;
   private lastPreviewSentMs = 0;
+  private previewRgbaBuf: Uint8Array | null = null;
 
   private lastTs = {
     upperTrace: -1,
@@ -186,7 +187,7 @@ export class NativeSmartSpectraController {
       this.handleRawMetrics(buf);
     });
 
-    // Throttled ~7 FPS downsampled preview (160x120 RGBA) to keep maximum CPU headroom for 30 FPS SDK
+    // Throttled ~7 FPS downsampled preview (160x120 RGBA) using a pre-allocated reusable buffer
     sdk.on('videoOutput', (buf, width, height, stride, pixelFormat) => {
       const now = Date.now();
       if (now - this.lastPreviewSentMs < 145) return;
@@ -196,29 +197,44 @@ export class NativeSmartSpectraController {
       const step = Math.max(1, Math.floor(width / 160));
       const outW = Math.floor(width / step);
       const outH = Math.floor(height / step);
-      const rgba = new Uint8Array(outW * outH * 4);
+      const needed = outW * outH * 4;
+      if (!this.previewRgbaBuf || this.previewRgbaBuf.length !== needed) {
+        this.previewRgbaBuf = new Uint8Array(needed);
+      }
+      const rgba = this.previewRgbaBuf;
       const isBgr = pixelFormat === PixelFormat.kBGR || pixelFormat === PixelFormat.kBGRA;
       const bpp =
         pixelFormat === PixelFormat.kRGBA || pixelFormat === PixelFormat.kBGRA ? 4 : 3;
+      const maxSrc = buf.length - 3;
 
       let dst = 0;
-      for (let y = 0; y < outH; y++) {
-        const rowBase = y * step * stride;
-        for (let x = 0; x < outW; x++) {
-          const src = rowBase + x * step * bpp;
-          if (src + 2 < buf.length) {
-            if (isBgr) {
+      if (isBgr) {
+        for (let y = 0; y < outH; y++) {
+          const rowBase = y * step * stride;
+          for (let x = 0; x < outW; x++) {
+            const src = rowBase + x * step * bpp;
+            if (src <= maxSrc) {
               rgba[dst] = buf[src + 2];
               rgba[dst + 1] = buf[src + 1];
               rgba[dst + 2] = buf[src];
-            } else {
+              rgba[dst + 3] = 255;
+            }
+            dst += 4;
+          }
+        }
+      } else {
+        for (let y = 0; y < outH; y++) {
+          const rowBase = y * step * stride;
+          for (let x = 0; x < outW; x++) {
+            const src = rowBase + x * step * bpp;
+            if (src <= maxSrc) {
               rgba[dst] = buf[src];
               rgba[dst + 1] = buf[src + 1];
               rgba[dst + 2] = buf[src + 2];
+              rgba[dst + 3] = 255;
             }
-            rgba[dst + 3] = 255;
+            dst += 4;
           }
-          dst += 4;
         }
       }
 
@@ -239,6 +255,7 @@ export class NativeSmartSpectraController {
   }
 
   private handleRawMetrics(buf: Buffer): void {
+    if (!buf || buf.length === 0) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const decoded = decodeMetrics(buf) as any;
     if (!decoded || Buffer.isBuffer(decoded)) return;
@@ -329,16 +346,18 @@ export class NativeSmartSpectraController {
       const ts = toNumberTs(latest.timestamp);
       if (ts > this.lastTs.expression) {
         this.lastTs.expression = ts;
-        const happyEntry = (latest.scores ?? []).find(
-          (s: { type: number; confidence: number }) => s.type === EXPRESSION_HAPPY
-        );
-        if (happyEntry && Number.isFinite(happyEntry.confidence)) {
-          happyScore = {
-            value: happyEntry.confidence,
-            stable: Boolean(latest.stable),
-            confidence: happyEntry.confidence,
-            timestampUs: ts,
-          };
+        const scores = latest.scores ?? [];
+        for (let i = 0; i < scores.length; i++) {
+          const s = scores[i];
+          if (s.type === EXPRESSION_HAPPY && Number.isFinite(s.confidence)) {
+            happyScore = {
+              value: s.confidence,
+              stable: Boolean(latest.stable),
+              confidence: s.confidence,
+              timestampUs: ts,
+            };
+            break;
+          }
         }
       }
     }

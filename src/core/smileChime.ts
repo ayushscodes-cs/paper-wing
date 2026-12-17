@@ -43,8 +43,7 @@ export class SmileChimeDetector {
       return { happyPct: this.smoothedPct, charge: this.charge, chimeFired: false, chimeCount: this.chimeCount };
     }
 
-    // Accept either 0..100 (confirmed v3.5.0 scale) or 0..1 defensively
-    const pct = Math.max(0, Math.min(100, rawHappy <= 1 && rawHappy > 0 ? rawHappy : rawHappy));
+    const pct = Math.max(0, Math.min(100, rawHappy));
     this.smoothedPct = this.smoothedPct * 0.65 + pct * 0.35;
 
     let chimeFired = false;
