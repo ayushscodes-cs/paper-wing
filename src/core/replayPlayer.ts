@@ -13,6 +13,7 @@ export class JsonlReplayPlayer {
   private metricEvents: Array<{ tMs: number; pkt: DecodedTelemetryPacket }> = [];
   private timerId: number | null = null;
   private startWallMs = 0;
+  private pausedAtMs: number | null = null;
   private cursor = 0;
   private callbacks: ReplayCallbacks;
 
@@ -50,9 +51,11 @@ export class JsonlReplayPlayer {
       return;
     }
     this.cursor = 0;
+    this.pausedAtMs = null;
     this.startWallMs = performance.now();
 
     const tick = () => {
+      if (this.pausedAtMs !== null) return;
       const elapsed = performance.now() - this.startWallMs;
       while (this.cursor < this.metricEvents.length && this.metricEvents[this.cursor].tMs <= elapsed) {
         const ev = this.metricEvents[this.cursor++];
@@ -67,7 +70,21 @@ export class JsonlReplayPlayer {
     this.timerId = window.setInterval(tick, 25);
   }
 
+  pause(): void {
+    if (this.timerId !== null && this.pausedAtMs === null) {
+      this.pausedAtMs = performance.now();
+    }
+  }
+
+  resume(): void {
+    if (this.pausedAtMs !== null) {
+      this.startWallMs += performance.now() - this.pausedAtMs;
+      this.pausedAtMs = null;
+    }
+  }
+
   stop(): void {
+    this.pausedAtMs = null;
     if (this.timerId !== null) {
       window.clearInterval(this.timerId);
       this.timerId = null;

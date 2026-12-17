@@ -707,12 +707,18 @@ export class DuskCanyonWorld {
   }
 
   private activeFlight = false;
+  private paused = false;
   private landingPhase = 0; // 0 = flying, >0..1 = graceful descent & touchdown on the river
   private isLanding = false;
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+  }
 
   setActiveFlight(active: boolean): void {
     this.activeFlight = active;
     if (active) {
+      this.paused = false;
       this.isLanding = false;
       this.landingPhase = 0;
       this.lanternsLit = 0;
@@ -744,8 +750,10 @@ export class DuskCanyonWorld {
     const loop = (nowMs: number) => {
       const dt = Math.min(0.04, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
       this.lastFrameMs = nowMs;
-      this.callbacks.onBeforeFrame?.(dt, nowMs);
-      this.step(dt);
+      if (!this.paused) {
+        this.callbacks.onBeforeFrame?.(dt, nowMs);
+        this.step(dt);
+      }
       this.renderer.render(this.scene, this.camera);
       this.rafId = requestAnimationFrame(loop);
     };

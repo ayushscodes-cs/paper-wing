@@ -5,6 +5,7 @@ import type {
   PaperColorId,
   SkyTheme,
   SoundscapePreset,
+  UiTheme,
 } from '../../shared/types';
 
 interface SettingsModalProps {
@@ -22,6 +23,17 @@ const SKY_OPTIONS: Array<{ id: SkyTheme; label: string; desc: string; swatch: st
   { id: 'day', label: 'Sunlit Day', desc: 'Bright sun & clear canyon sky', swatch: 'linear-gradient(180deg, #3874b4, #f6e6c4)' },
   { id: 'dusk', label: 'Amber Dusk', desc: 'Orange sunset & twilight haze', swatch: 'linear-gradient(180deg, #181834, #ea8f52)' },
   { id: 'night', label: 'Moonlit Night', desc: 'Silver moon, stars & low glare', swatch: 'linear-gradient(180deg, #060918, #2c4368)' },
+];
+
+const UI_THEME_OPTIONS: Array<{ id: UiTheme; label: string; bg: string; fg: string }> = [
+  { id: 'paper', label: 'Warm Paper', bg: '#f7f1e7', fg: '#d97a3a' },
+  { id: 'sage', label: 'Botanical Sage', bg: '#f0f5f0', fg: '#3b7a62' },
+  { id: 'porcelain', label: 'Kyoto Blue', bg: '#f2f6fb', fg: '#3962a8' },
+  { id: 'sakura', label: 'Blossom Clay', bg: '#faf0f2', fg: '#b8566d' },
+  { id: 'midnight', label: 'Midnight Gold', bg: '#161d31', fg: '#e6b86a' },
+  { id: 'twilight', label: 'Twilight Coral', bg: '#24182b', fg: '#eb8258' },
+  { id: 'obsidian', label: 'Obsidian Mint', bg: '#131d1e', fg: '#5ec2a4' },
+  { id: 'espresso', label: 'Espresso Honey', bg: '#211916', fg: '#e2a24f' },
 ];
 
 const PAPER_OPTIONS: Array<{ id: PaperColorId; label: string; hex: string }> = [
@@ -125,7 +137,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </div>
 
-        {/* 2. Origami Washi Paper Color */}
+        {/* 2. Interface UI Theme */}
+        <div className="settings-section">
+          <h3>Interface Theme</h3>
+          <div className="ui-theme-grid">
+            {UI_THEME_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`ui-theme-chip ${prefs.uiTheme === opt.id ? 'ui-theme-chip-active' : ''}`}
+                onClick={() => onChangePrefs({ ...prefs, uiTheme: opt.id })}
+                title={opt.label}
+              >
+                <span
+                  className="ui-theme-circle"
+                  style={{ background: `linear-gradient(135deg, ${opt.bg} 50%, ${opt.fg} 50%)` }}
+                />
+                <span>{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 3. Origami Washi Paper Color */}
         <div className="settings-section">
           <h3>Origami Washi Paper</h3>
           <div className="paper-row">
@@ -169,10 +203,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </div>
 
-        {/* 4. SmartSpectra API Key */}
-        <div className="settings-section" style={{ borderTop: '1px solid #dfd2c0', paddingTop: 14 }}>
+        {/* 5. SmartSpectra API Key */}
+        <div className="settings-section">
           <h3>Presage SmartSpectra API Key</h3>
-          <p style={{ fontSize: 13, color: '#6e635c', margin: '0 0 10px' }}>
+          <p className="settings-note" style={{ fontSize: 13, margin: '0 0 10px' }}>
             Status:{' '}
             <strong>
               {keyStatus.configured
@@ -199,7 +233,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
           </div>
 
-          <p style={{ fontSize: 12, color: '#6e635c', lineHeight: 1.45, margin: '6px 0 10px' }}>
+          <p className="settings-note" style={{ fontSize: 12, lineHeight: 1.45, margin: '6px 0 10px' }}>
             Encrypted locally using Electron <code>safeStorage</code>. Sent only to Presage&apos;s API key validation
             endpoint. If you use a <code>.env</code> file during development, <code>.env</code> takes priority.
           </p>

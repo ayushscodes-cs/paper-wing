@@ -11,6 +11,7 @@ import type { ApiKeyStatus, FlightPreferences, SavedPostcard, ValidationEvent } 
 
 const DEFAULT_PREFS: FlightPreferences = {
   skyTheme: 'dusk',
+  uiTheme: 'paper',
   soundscape: 'wind-kalimba',
   paperColor: 'ivory',
 };
@@ -51,6 +52,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   const mirrorCtxRef = useRef<CanvasRenderingContext2D | null>(null);
   const mirrorImgDataRef = useRef<ImageData | null>(null);
   const breathOrbRef = useRef<HTMLSpanElement | null>(null);
+  const hairlineSvgRef = useRef<SVGSVGElement | null>(null);
   const hairlinePathRef = useRef<SVGPathElement | null>(null);
 
   const [mode, setMode] = useState<FlightMode>('idle');
@@ -69,6 +71,8 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   const [nativeFps, setNativeFps] = useState(0);
   const [calibrating, setCalibrating] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [pauseReason, setPauseReason] = useState<'manual' | 'blur'>('manual');
   const [landingAnim, setLandingAnim] = useState(false);
   const [postcardSummary, setPostcardSummary] = useState<CompletedFlightSummary | null>(null);
   const [showRack, setShowRack] = useState(false);
@@ -115,6 +119,9 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   const autoLandTriggeredRef = useRef(false);
 
   const flightStartMsRef = useRef<number>(0);
+  const pausedRef = useRef<boolean>(false);
+  const pausedSinceMsRef = useRef<number | null>(null);
+  const pausedTotalMsRef = useRef<number>(0);
   const manualKeysRef = useRef<number>(0);
   const manualClicksRef = useRef<number>(0);
   const hairlineBufRef = useRef<number[]>([]);
@@ -139,6 +146,10 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   useEffect(() => {
     void refreshStatus();
   }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.uiTheme = prefs.uiTheme;
+  }, [prefs.uiTheme]);
 
   // Mount Three.js Dusk Canyon World + Web Audio once
   useEffect(() => {
@@ -231,9 +242,10 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
 
     const hudId = window.setInterval(() => {
       const activeMode = modeRef.current;
+      if (pausedRef.current) return;
       if (activeMode !== 'idle' && flightDurationRef.current === 'timed') {
         const totalTargetSec = timedMinutesRef.current * 60;
-        const elapsed = (performance.now() - flightStartMsRef.current) / 1000;
+        const elapsed = (performance.now() - flightStartMsRef.current - pausedTotalMsRef.current) / 1000;
         const left = Math.max(0, Math.ceil(totalTargetSec - elapsed));
         setRemainingSec((prev) => (prev === left ? prev : left));
         if (left <= 0 && !autoLandTriggeredRef.current) {
@@ -323,6 +335,13 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
       if (e.code === 'KeyH' && (modeRef.current === 'live' || modeRef.current === 'replay') && !e.repeat) {
         setShowSignalHairline((v) => !v);
       }
+      if (e.code === 'KeyP' && modeRef.current !== 'idle' && !e.repeat) {
+        if (pausedRef.current) {
+          handleResumeFlight();
+        } else {
+          handlePauseFlight('manual');
+        }
+      }
       if (e.code === 'KeyC' && modeRef.current === 'live' && !e.repeat) {
         if (latestLandmarksRef.current) {
           engineRef.current.steerSolver.recenterTo(
@@ -346,11 +365,18 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysRef.current.left = false;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') keysRef.current.right = false;
     };
+    const onWindowBlur = () => {
+      if (modeRef.current !== 'idle' && !pausedRef.current) {
+        handlePauseFlight('blur');
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onWindowBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onWindowBlur);
     };
   }, []);
 
@@ -358,7 +384,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   useEffect(() => {
     const unsubs = [
       window.paperWing.onNativePacket((pkt) => {
-        if (modeRef.current !== 'live') return;
+        if (modeRef.current !== 'live' || pausedRef.current) return;
         const now = performance.now();
 
         if (pkt.landmarks && pkt.landmarks.stable) {
@@ -493,6 +519,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
         d += `${i === 0 ? 'M' : 'L'}${x},${y}`;
       }
       hairlinePathRef.current.setAttribute('d', d);
+      if (hairlineSvgRef.current) hairlineSvgRef.current.style.display = 'block';
     }
   };
 
@@ -501,6 +528,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
     manualClicksRef.current = 0;
     hairlineBufRef.current = [];
     if (hairlinePathRef.current) hairlinePathRef.current.setAttribute('d', '');
+    if (hairlineSvgRef.current) hairlineSvgRef.current.style.display = 'none';
     latestLandmarksRef.current = null;
     setHud({
       lanterns: 0,
@@ -517,8 +545,36 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
     });
     setPostcardSummary(null);
     autoLandTriggeredRef.current = false;
+    pausedRef.current = false;
+    pausedSinceMsRef.current = null;
+    pausedTotalMsRef.current = 0;
+    setPaused(false);
     setRemainingSec(flightDurationRef.current === 'timed' ? timedMinutesRef.current * 60 : null);
     flightStartMsRef.current = performance.now();
+  };
+
+  const handlePauseFlight = (reason: 'manual' | 'blur' = 'manual') => {
+    if (modeRef.current === 'idle' || pausedRef.current) return;
+    pausedRef.current = true;
+    pausedSinceMsRef.current = performance.now();
+    setPauseReason(reason);
+    setPaused(true);
+    worldRef.current?.setPaused(true);
+    audioRef.current?.pause();
+    replayRef.current?.pause();
+  };
+
+  const handleResumeFlight = () => {
+    if (!pausedRef.current) return;
+    if (pausedSinceMsRef.current !== null) {
+      pausedTotalMsRef.current += performance.now() - pausedSinceMsRef.current;
+      pausedSinceMsRef.current = null;
+    }
+    pausedRef.current = false;
+    setPaused(false);
+    worldRef.current?.setPaused(false);
+    audioRef.current?.start();
+    replayRef.current?.resume();
   };
 
   const handleStartLive = async () => {
@@ -594,13 +650,21 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
 
   const handleStopFlight = async () => {
     const prevMode = modeRef.current;
-    const elapsedSec = (performance.now() - flightStartMsRef.current) / 1000;
+    const activePauseMs = pausedSinceMsRef.current !== null ? performance.now() - pausedSinceMsRef.current : 0;
+    const elapsedSec = Math.max(
+      0,
+      (performance.now() - flightStartMsRef.current - pausedTotalMsRef.current - activePauseMs) / 1000
+    );
     const pathSnapshot = [...engineRef.current.getFlightPath()];
     const breathSnapshot = engineRef.current.breathSolver.getState().breathCount;
     const lanternSnapshot = worldRef.current?.getLanternsLit() ?? 0;
     const handsFreeSnapshot = prevMode === 'live' && manualKeysRef.current === 0 && manualClicksRef.current === 0;
 
     // 1. Immediately release camera & fade out audio (zero privacy delay!)
+    pausedRef.current = false;
+    pausedSinceMsRef.current = null;
+    setPaused(false);
+    worldRef.current?.setPaused(false);
     replayRef.current?.stop();
     replayRef.current = null;
     await window.paperWing.stopNativeCapture();
@@ -669,7 +733,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   })();
 
   return (
-    <div className="flight-viewport">
+    <div className="flight-viewport" data-ui-theme={prefs.uiTheme}>
       <div
         ref={mountRef}
         className="flight-canvas-mount"
@@ -706,6 +770,13 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
               )}
               <button type="button" className="hud-btn" onClick={toggleMute}>
                 {muted ? 'Sound Muted' : 'Sound On'}
+              </button>
+              <button
+                type="button"
+                className="hud-btn"
+                onClick={() => (paused ? handleResumeFlight() : handlePauseFlight('manual'))}
+              >
+                {paused ? 'Resume (P)' : 'Pause (P)'}
               </button>
               <button type="button" className="hud-btn hud-btn-stop" onClick={handleStopFlight}>
                 Land &amp; Release Camera (Esc)
@@ -786,7 +857,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
               </div>
 
               <div className="welcome-options-row">
-                <span style={{ fontSize: 12.5, color: '#6e635c' }}>Session length:</span>
+                <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Session length:</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <div className="duration-pills" role="group" aria-label="Flight duration mode">
                     <button
@@ -859,6 +930,31 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
         </div>
       )}
 
+      {/* Calm Pause / Auto-Pause Resume Overlay (Zero Recalibration Needed!) */}
+      {mode !== 'idle' && paused && (
+        <div className="welcome-overlay" style={{ zIndex: 18 }}>
+          <div className="welcome-card pause-card">
+            <span className="eyebrow-dark">
+              {pauseReason === 'blur' ? 'WINDOW SWITCHED · AUTO-PAUSED' : 'FLIGHT PAUSED'}
+            </span>
+            <h1 style={{ fontSize: 26, marginBottom: 8 }}>Take a moment.</h1>
+            <p className="welcome-lead" style={{ marginBottom: 16 }}>
+              {mode === 'live'
+                ? 'Your canyon flight and timer are paused. Your neutral head calibration and breath signals stay warm so you can resume instantly without recalibrating.'
+                : 'Your canyon flight and timer are paused right where you left off.'}
+            </p>
+            <div className="welcome-actions">
+              <button type="button" className="btn-primary" onClick={handleResumeFlight}>
+                Resume Flight (P)
+              </button>
+              <button type="button" className="btn-secondary" onClick={handleStopFlight}>
+                Land &amp; Release Camera (Esc)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Keepsake Postcard Modal after Landing */}
       {postcardSummary && (
         <FlightPostcardModal
@@ -912,8 +1008,14 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
           <div className="whisper-pill">
             <span ref={breathOrbRef} className="breath-orb" />
             {showSignalHairline && (mode === 'live' || mode === 'replay') && !landingAnim && (
-              <svg viewBox="0 0 96 20" className="breath-hairline" aria-label="Live breathing wave">
-                <path ref={hairlinePathRef} d="" fill="none" stroke="#ffd685" strokeWidth="2" strokeLinecap="round" />
+              <svg
+                ref={hairlineSvgRef}
+                viewBox="0 0 96 20"
+                className="breath-hairline"
+                style={{ display: hairlineBufRef.current.length >= 2 ? 'block' : 'none' }}
+                aria-label="Live breathing wave"
+              >
+                <path ref={hairlinePathRef} d="" fill="none" stroke="var(--accent-amber-deep)" strokeWidth="2" strokeLinecap="round" />
               </svg>
             )}
             <span>{landingAnim ? 'Camera released — resting gently on the river…' : whisperText}</span>

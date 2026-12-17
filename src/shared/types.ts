@@ -1,9 +1,19 @@
 export type SkyTheme = 'day' | 'dusk' | 'night';
+export type UiTheme =
+  | 'paper'
+  | 'sage'
+  | 'porcelain'
+  | 'sakura'
+  | 'midnight'
+  | 'twilight'
+  | 'obsidian'
+  | 'espresso';
 export type SoundscapePreset = 'wind-kalimba' | 'rain-harp' | 'celestial-hum';
 export type PaperColorId = 'ivory' | 'sakura' | 'seafoam' | 'ochre' | 'indigo';
 
 export interface FlightPreferences {
   skyTheme: SkyTheme;
+  uiTheme: UiTheme;
   soundscape: SoundscapePreset;
   paperColor: PaperColorId;
 }

@@ -611,9 +611,9 @@ export const ProbeLab: React.FC = () => {
             </div>
             <svg viewBox="0 0 360 80" className="sparkline">
               {sparkPath ? (
-                <path d={sparkPath} fill="none" stroke="#d98a4e" strokeWidth="2.4" strokeLinecap="round" />
+                <path d={sparkPath} fill="none" stroke="var(--accent-amber)" strokeWidth="2.4" strokeLinecap="round" />
               ) : (
-                <text x="12" y="44" fill="#8b7e74" fontSize="12">
+                <text x="12" y="44" fill="var(--ink-muted)" fontSize="12">
                   Breathe calmly with upper chest in view…
                 </text>
               )}

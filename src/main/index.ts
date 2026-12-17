@@ -87,6 +87,8 @@ function createWindow(): BrowserWindow {
     },
   });
 
+  win.maximize();
+
   // Official Presage SmartSpectra Electron IPC bridge (one per BrowserWindow)
   bindSmartSpectraIpc(win);
   nativeController = new NativeSmartSpectraController(win);
