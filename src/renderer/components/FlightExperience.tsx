@@ -746,37 +746,42 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
       <div className="flight-topbar">
         <div className="flight-brand">
           <div className="brand-mark" aria-label="Paper Wing">
-            <span className="brand-title">Paper Wing</span>
-            <svg
-              className="brand-origami-swoosh"
-              viewBox="0 0 156 26"
-              fill="none"
-              aria-hidden="true"
-            >
-              {/* Delicate single-stroke wind ribbon curving beneath the wordmark into the glider */}
+            {/* Back wind orbit looping gently behind the top of the wordmark */}
+            <svg className="brand-orbit-back" viewBox="0 0 198 44" fill="none" aria-hidden="true">
               <path
-                d="M2 20.5 C 42 24.5, 96 22.5, 132 12.5"
+                d="M12 23 C 24 4, 104 2, 138 14"
                 stroke="var(--accent-amber-deep)"
-                strokeWidth="1.35"
+                strokeWidth="1.25"
+                strokeDasharray="3.5 4.5"
+                strokeLinecap="round"
+                opacity="0.48"
+              />
+            </svg>
+            <span className="brand-title">Paper Wing</span>
+            {/* Front wind swirl wrapping underneath & lifting into a crisp folded origami glider */}
+            <svg className="brand-orbit-front" viewBox="0 0 198 44" fill="none" aria-hidden="true">
+              <path
+                d="M12 23 C 3 34, 52 41, 118 33 C 142 30, 154 23, 163 16"
+                stroke="var(--accent-amber-deep)"
+                strokeWidth="1.45"
+                strokeDasharray="5 4"
                 strokeLinecap="round"
                 opacity="0.88"
               />
-              {/* Crisp minimal folded origami glider silhouette */}
               <path
-                d="M154 4.5 L131 11.2 L139.2 14.2 Z"
-                fill="#fff6ea"
-                fillOpacity="0.92"
+                d="M44 37 C 88 39, 130 34, 154 22"
+                stroke="#fff6ea"
+                strokeWidth="1"
+                strokeLinecap="round"
+                opacity="0.42"
               />
-              <path
-                d="M154 4.5 L139.2 14.2 L143.8 18.8 Z"
-                fill="var(--accent-amber)"
-                fillOpacity="0.88"
-              />
-              <path
-                d="M139.2 14.2 L137.4 18.2 L141.6 16.5 Z"
-                fill="#fff6ea"
-                fillOpacity="0.55"
-              />
+              {/* Clearly visible 3-facet folded origami plane flying clear of the text */}
+              <g transform="translate(158, 3) rotate(-14)">
+                <path d="M32 6 L0 11 L12 15 Z" fill="#fff8ee" />
+                <path d="M32 6 L12 15 L17 22 Z" fill="var(--accent-amber)" />
+                <path d="M12 15 L10 21.5 L15.5 18.8 Z" fill="#fff8ee" fillOpacity="0.62" />
+                <path d="M32 6 L12 15" stroke="rgba(24,18,34,0.28)" strokeWidth="0.8" />
+              </g>
             </svg>
           </div>
           {mode === 'live' && <span className="badge-live">CAMERA ON · {nativeFps || '…'} FPS</span>}

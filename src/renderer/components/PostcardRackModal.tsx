@@ -9,6 +9,7 @@ interface PostcardRackModalProps {
 export const PostcardRackModal: React.FC<PostcardRackModalProps> = ({ onClose, onDataWiped }) => {
   const [cards, setCards] = useState<SavedPostcard[]>([]);
   const [confirmWipe, setConfirmWipe] = useState(false);
+  const [previewCard, setPreviewCard] = useState<SavedPostcard | null>(null);
 
   const load = async () => {
     const list = await window.paperWing.listPostcards();
@@ -19,8 +20,23 @@ export const PostcardRackModal: React.FC<PostcardRackModalProps> = ({ onClose, o
     void load();
   }, []);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') {
+        if (previewCard) {
+          setPreviewCard(null);
+        } else {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [previewCard, onClose]);
+
   const handleDeleteOne = async (id: string) => {
     await window.paperWing.deletePostcard(id);
+    if (previewCard?.id === id) setPreviewCard(null);
     await load();
   };
 
@@ -60,7 +76,13 @@ export const PostcardRackModal: React.FC<PostcardRackModalProps> = ({ onClose, o
           <div className="rack-grid">
             {cards.map((c) => (
               <div key={c.id} className="rack-item">
-                <img src={c.pngDataUrl} alt={`Flight postcard from ${c.createdIso}`} />
+                <img
+                  src={c.pngDataUrl}
+                  alt={`Flight postcard from ${c.createdIso}`}
+                  className="rack-thumb"
+                  title="Click to preview full postcard"
+                  onClick={() => setPreviewCard(c)}
+                />
                 <div className="rack-meta">
                   <span>
                     {c.durationSec}s · {c.breaths} breaths · {c.lanternsLit} lanterns
@@ -103,6 +125,38 @@ export const PostcardRackModal: React.FC<PostcardRackModalProps> = ({ onClose, o
           )}
         </div>
       </div>
+
+      {/* Full-Size Postcard Lightbox Preview */}
+      {previewCard && (
+        <div
+          className="welcome-overlay"
+          style={{ zIndex: 30 }}
+          onClick={() => setPreviewCard(null)}
+        >
+          <div className="postcard-modal postcard-lightbox" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={previewCard.pngDataUrl}
+              alt={`Full preview of flight postcard from ${previewCard.createdIso}`}
+              className="postcard-canvas"
+            />
+            <div className="postcard-actions">
+              <button type="button" className="btn-primary" onClick={() => handleSavePng(previewCard)}>
+                Save PNG
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => void handleDeleteOne(previewCard.id)}
+              >
+                Delete
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => setPreviewCard(null)}>
+                Back to Rack
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -190,6 +190,62 @@ export const FlightPostcardModal: React.FC<FlightPostcardModalProps> = ({
     }
     ctx.restore();
 
+    // Subtle Paper Wing orbital origami emblem watermark on the top-left of the artwork
+    ctx.save();
+    ctx.translate(pad + 26, pad + 20);
+    ctx.shadowColor = 'rgba(10, 8, 18, 0.42)';
+    ctx.shadowBlur = 8;
+    // Back wind arc
+    ctx.strokeStyle = 'rgba(255, 224, 168, 0.52)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 5]);
+    ctx.beginPath();
+    ctx.moveTo(4, 24);
+    ctx.bezierCurveTo(20, 2, 114, 0, 152, 14);
+    ctx.stroke();
+    // Wordmark
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255, 248, 238, 0.94)';
+    ctx.font = '600 24px Georgia, "Times New Roman", serif';
+    ctx.fillText('Paper Wing', 14, 29);
+    // Front sweeping wind swirl
+    ctx.strokeStyle = 'rgba(255, 214, 142, 0.88)';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([6, 4.5]);
+    ctx.beginPath();
+    ctx.moveTo(4, 24);
+    ctx.bezierCurveTo(-4, 38, 56, 45, 134, 36);
+    ctx.bezierCurveTo(160, 33, 174, 24, 184, 16);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Crisp 3-facet folded origami glider
+    ctx.save();
+    ctx.translate(182, 2);
+    ctx.rotate(-0.24);
+    ctx.fillStyle = '#fff8ee';
+    ctx.beginPath();
+    ctx.moveTo(34, 6);
+    ctx.lineTo(0, 11);
+    ctx.lineTo(13, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e6b86a';
+    ctx.beginPath();
+    ctx.moveTo(34, 6);
+    ctx.lineTo(13, 16);
+    ctx.lineTo(18, 23);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 248, 238, 0.65)';
+    ctx.beginPath();
+    ctx.moveTo(13, 16);
+    ctx.lineTo(11, 22.5);
+    ctx.lineTo(16.5, 19.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.restore();
+
     // 4. Editorial Postcard Footer (cream paper typography — zero health/pulse numbers)
     const footerY = pad + artH + 56;
     const skyLabel =
