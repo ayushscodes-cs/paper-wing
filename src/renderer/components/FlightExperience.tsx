@@ -16,6 +16,29 @@ const DEFAULT_PREFS: FlightPreferences = {
   paperColor: 'ivory',
 };
 
+const THEME_CURSOR_ACCENTS: Record<FlightPreferences['uiTheme'], { wing: string; trim: string }> = {
+  paper: { wing: '#d97a3a', trim: '#7a3c12' },
+  sage: { wing: '#3b7a62', trim: '#17382b' },
+  porcelain: { wing: '#3962a8', trim: '#172c52' },
+  sakura: { wing: '#b8566d', trim: '#4d1c29' },
+  midnight: { wing: '#e6b86a', trim: '#1a2238' },
+  twilight: { wing: '#eb8258', trim: '#291830' },
+  obsidian: { wing: '#5ec2a4', trim: '#112224' },
+  espresso: { wing: '#e2a24f', trim: '#241814' },
+};
+
+function buildOrigamiCursor(wingHex: string, trimHex: string, interactive: boolean): string {
+  const topFill = interactive ? wingHex : '#fff8ee';
+  const bottomFill = interactive ? '#fff8ee' : wingHex;
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'>` +
+    `<path d='M2 2 L24 10 L13.5 13.5 Z' fill='${topFill}' stroke='${trimHex}' stroke-width='1.1' stroke-linejoin='round'/>` +
+    `<path d='M2 2 L13.5 13.5 L10 24 Z' fill='${bottomFill}' stroke='${trimHex}' stroke-width='1.1' stroke-linejoin='round'/>` +
+    `<path d='M13.5 13.5 L16.2 18.8 L11.5 16.5 Z' fill='${trimHex}' fill-opacity='0.45'/>` +
+    `</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 2 2, ${interactive ? 'pointer' : 'auto'}`;
+}
+
 function loadSavedPrefs(): FlightPreferences {
   try {
     const raw = localStorage.getItem('paperwing:prefs');
@@ -149,6 +172,15 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
 
   useEffect(() => {
     document.documentElement.dataset.uiTheme = prefs.uiTheme;
+    const palette = THEME_CURSOR_ACCENTS[prefs.uiTheme] ?? THEME_CURSOR_ACCENTS.paper;
+    document.documentElement.style.setProperty(
+      '--cursor-origami',
+      buildOrigamiCursor(palette.wing, palette.trim, false)
+    );
+    document.documentElement.style.setProperty(
+      '--cursor-origami-pointer',
+      buildOrigamiCursor(palette.wing, palette.trim, true)
+    );
   }, [prefs.uiTheme]);
 
   // Mount Three.js Dusk Canyon World + Web Audio once

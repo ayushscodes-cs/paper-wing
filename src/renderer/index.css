@@ -170,6 +170,7 @@ body {
   background: var(--bg-shell);
   color: var(--ink-primary);
   min-height: 100vh;
+  cursor: var(--cursor-origami, auto);
 }
 
 .probe-shell {
@@ -328,7 +329,7 @@ body {
   gap: 10px;
   font-size: 12.5px;
   line-height: 1.45;
-  cursor: pointer;
+  cursor: var(--cursor-origami-pointer, pointer);
 }
 
 .check-row input[type='checkbox'] {
@@ -343,7 +344,7 @@ body {
   background: var(--surface-input);
   display: inline-grid;
   place-content: center;
-  cursor: pointer;
+  cursor: var(--cursor-origami-pointer, pointer);
   transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
 }
 
@@ -385,7 +386,7 @@ body {
 }
 
 button {
-  cursor: pointer;
+  cursor: var(--cursor-origami-pointer, pointer);
   border: none;
   border-radius: 10px;
   font-weight: 600;
@@ -724,7 +725,17 @@ button:disabled {
   justify-content: center;
   padding: 24px;
   z-index: 8;
-  background: radial-gradient(circle at center, rgba(22, 16, 30, 0.25) 0%, rgba(18, 13, 26, 0.62) 100%);
+  background: radial-gradient(circle at center, rgba(14, 12, 22, 0.06) 0%, rgba(14, 12, 22, 0.22) 100%);
+}
+
+@keyframes gentleCardFloat {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-13px) rotate(0.35deg);
+  }
 }
 
 .welcome-card {
@@ -739,6 +750,37 @@ button:disabled {
   padding: 28px 30px;
   box-shadow: 0 30px 72px rgba(6, 4, 14, 0.44), inset 0 1px 1px rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.28);
+  animation: gentleCardFloat 4.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.welcome-card:hover,
+.welcome-card:focus-within {
+  animation-play-state: paused;
+}
+
+.browser-notice-card {
+  max-width: 580px;
+  padding: 34px 36px;
+  background-color: rgba(18, 25, 44, 0.88);
+}
+
+.inline-code-pill {
+  background: rgba(230, 184, 106, 0.18);
+  color: var(--accent-amber-deep);
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+}
+
+.cursor-wind-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9999;
 }
 
 .pause-card {
@@ -949,7 +991,7 @@ button:disabled {
 }
 
 .rack-thumb {
-  cursor: pointer;
+  cursor: var(--cursor-origami-pointer, pointer);
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
 }
 
