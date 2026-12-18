@@ -6,10 +6,22 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
 async function buildElectron() {
+  // 0. Bootstrap entry (sets Windows unpacked DLL PATH + SMARTSPECTRA_CAPI_PATH before SDK loads)
+  await esbuild.build({
+    entryPoints: [path.join(rootDir, 'src/main/bootstrap.ts')],
+    outfile: path.join(rootDir, 'dist-electron/main.cjs'),
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node20',
+    external: ['electron', './main-app.cjs'],
+    sourcemap: false,
+  });
+
   // 1. Main process bundle (keep electron & @smartspectra/node-sdk external so koffi loads native DLLs cleanly)
   await esbuild.build({
     entryPoints: [path.join(rootDir, 'src/main/index.ts')],
-    outfile: path.join(rootDir, 'dist-electron/main.cjs'),
+    outfile: path.join(rootDir, 'dist-electron/main-app.cjs'),
     bundle: true,
     platform: 'node',
     format: 'cjs',

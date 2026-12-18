@@ -30,6 +30,10 @@
       "dist-electron/**/*",
       "build/icon.png",
       "!dist-electron/**/*.map",
+      "!node_modules/@smartspectra/node-sdk-win32-x64/**",
+      "!node_modules/@smartspectra/node-sdk-darwin-arm64/**",
+      "!node_modules/@smartspectra/node-sdk-linux-x64/**",
+      "!node_modules/@smartspectra/node-sdk-linux-arm64/**",
       "!**/.env",
       "!probe-recordings/**",
       "!tests/**"

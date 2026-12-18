@@ -6,6 +6,7 @@ import { JsonlReplayPlayer } from '../../core/replayPlayer';
 import { FlightPostcardModal } from './FlightPostcardModal';
 import { PostcardRackModal } from './PostcardRackModal';
 import { SettingsModal } from './SettingsModal';
+import { FieldGuideModal } from './FieldGuideModal';
 import sampleFlightJsonl from '../../assets/sample-flight.jsonl?raw';
 import type { ApiKeyStatus, FlightPreferences, SavedPostcard, ValidationEvent } from '../../shared/types';
 
@@ -100,6 +101,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
   const [postcardSummary, setPostcardSummary] = useState<CompletedFlightSummary | null>(null);
   const [showRack, setShowRack] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [focusApiKeyInSettings, setFocusApiKeyInSettings] = useState(false);
   const [rackCount, setRackCount] = useState(0);
   const [prefs, setPrefs] = useState<FlightPreferences>(() => loadSavedPrefs());
@@ -855,6 +857,9 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
           )}
           {mode === 'idle' && (
             <>
+              <button type="button" className="hud-btn" onClick={() => setShowGuide(true)}>
+                Field Guide
+              </button>
               <button type="button" className="hud-btn" onClick={() => setShowRack(true)}>
                 Postcard Rack ({rackCount})
               </button>
@@ -877,7 +882,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
       </div>
 
       {/* Welcome & Consent Overlay (hidden during graceful 1.35s river touchdown) */}
-      {mode === 'idle' && !landingAnim && !postcardSummary && !showRack && !showSettings && (
+      {mode === 'idle' && !landingAnim && !postcardSummary && !showRack && !showSettings && !showGuide && (
         <div className="welcome-overlay">
           <div className="welcome-card">
             <span className="eyebrow-dark">HANDS-FREE DUSK FLIGHT · SMARTSPECTRA v3.5.0</span>
@@ -1050,6 +1055,9 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
           }}
         />
       )}
+
+      {/* Interactive 3D Origami Field Guide / Rule Book */}
+      {showGuide && <FieldGuideModal onClose={() => setShowGuide(false)} />}
 
       {/* Local Keepsake Postcard Rack Modal */}
       {showRack && (
