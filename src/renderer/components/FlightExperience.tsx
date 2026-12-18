@@ -762,7 +762,7 @@ export const FlightExperience: React.FC<FlightExperienceProps> = ({ onOpenProbeL
     if (validation && validation.code !== 0) return `${validation.label} — ${validation.hint}`;
     if (!hud.breathReady) return 'Warming up breath wind — sit comfortably with upper chest in view…';
     if (hud.phase === 'inhale') return 'Rising on your inhale…';
-    if (hud.phase === 'exhale') return 'Gliding forward on your exhale…';
+    if (hud.phase === 'exhale') return 'Gliding downward on your exhale…';
     return 'Tilt gently to bank · Smile to light lanterns';
   })();
 

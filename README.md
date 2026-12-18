@@ -10,7 +10,7 @@ Built for the **Presage SmartSpectra SDK Challenge: Round Two** using Electron 3
 
 You can test the full 3D canyon flight driven by a **real 65.9-second 30 FPS recorded SmartSpectra SDK session** (`src/assets/sample-flight.jsonl`, captured on a Windows 11 laptop) without an API key or webcam:
 
-1. **Prebuilt Windows Release (1-Click):** Download `Paper-Wing-0.1.0-win-x64.exe` from the GitHub Release and double-click it — no Node.js or installation required.
+1. **Prebuilt Windows Release (1-Click):** Download `Paper-Wing-0.1.0-win-x64.exe` from the GitHub Release and double-click it — no Node.js or installation required *(note: as a zero-install portable executable, first launch unpacks the native SmartSpectra runtime in ~5–8 seconds)*.
 2. **Or from source:**
    ```bash
    npm install

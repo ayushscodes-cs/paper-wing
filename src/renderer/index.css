@@ -1313,7 +1313,7 @@ button:disabled {
   gap: 6px;
 }
 
-/* ---------- 3D Page-Flipping Origami Field Guide Book ---------- */
+/* ---------- 3D Realistic Hardcover Origami Field Guide Book ---------- */
 .book-stage-wrap {
   display: flex;
   flex-direction: column;
@@ -1321,6 +1321,7 @@ button:disabled {
   gap: 16px;
   width: 100%;
   max-width: 920px;
+  user-select: none;
 }
 
 .book-topbar {
@@ -1333,11 +1334,11 @@ button:disabled {
 
 .book-3d {
   position: relative;
-  width: 800px;
+  width: 820px;
   max-width: 92vw;
-  height: 500px;
-  perspective: 1800px;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  height: 515px;
+  perspective: 2100px;
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .book-closed-front {
@@ -1348,6 +1349,35 @@ button:disabled {
   transform: translateX(25%);
 }
 
+/* Silk bookmark ribbon peeking out from top of spine */
+.book-ribbon {
+  position: absolute;
+  top: -10px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 36px;
+  background: var(--accent-amber);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  z-index: 0;
+  opacity: 0.9;
+}
+
+@keyframes wavyFlipForward {
+  0% {
+    transform: rotateY(0deg) skewY(0deg);
+  }
+  35% {
+    transform: rotateY(-64deg) skewY(-3.2deg) scaleX(0.985);
+  }
+  65% {
+    transform: rotateY(-126deg) skewY(2.6deg) scaleX(0.985);
+  }
+  100% {
+    transform: rotateY(-180deg) skewY(0deg);
+  }
+}
+
 .book-leaf {
   position: absolute;
   top: 0;
@@ -1356,11 +1386,12 @@ button:disabled {
   height: 100%;
   transform-origin: left center;
   transform-style: preserve-3d;
-  transition: transform 0.72s cubic-bezier(0.25, 0.85, 0.25, 1);
+  transition: transform 0.82s cubic-bezier(0.24, 0.82, 0.25, 1);
 }
 
 .book-leaf-flipped {
   transform: rotateY(-180deg);
+  animation: wavyFlipForward 0.82s cubic-bezier(0.24, 0.82, 0.25, 1);
 }
 
 .book-face {
@@ -1368,52 +1399,198 @@ button:disabled {
   inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  border-radius: 4px 16px 16px 4px;
+  border-radius: 3px 14px 14px 3px;
   overflow: hidden;
-  box-shadow: 0 22px 54px rgba(6, 4, 14, 0.48), inset 10px 0 22px -12px rgba(0, 0, 0, 0.28);
+  cursor: var(--cursor-origami-pointer, pointer);
+  /* Multi-layered stacked paper-edge thickness + deep spine crease shadow */
+  box-shadow:
+    1px 0 0 var(--border-warm),
+    3px 0 0 var(--surface-soft),
+    4px 0 0 var(--border-warm),
+    6px 0 0 var(--surface-paper),
+    7px 0 0 rgba(0, 0, 0, 0.16),
+    0 24px 56px rgba(6, 4, 14, 0.48),
+    inset 18px 0 26px -14px rgba(0, 0, 0, 0.34);
   border: 1px solid var(--border-warm);
 }
 
 .book-face-back {
   transform: rotateY(180deg);
-  border-radius: 16px 4px 4px 16px;
-  box-shadow: 0 22px 54px rgba(6, 4, 14, 0.48), inset -10px 0 22px -12px rgba(0, 0, 0, 0.28);
+  border-radius: 14px 3px 3px 14px;
+  box-shadow:
+    -1px 0 0 var(--border-warm),
+    -3px 0 0 var(--surface-soft),
+    -4px 0 0 var(--border-warm),
+    -6px 0 0 var(--surface-paper),
+    -7px 0 0 rgba(0, 0, 0, 0.16),
+    0 24px 56px rgba(6, 4, 14, 0.48),
+    inset -18px 0 26px -14px rgba(0, 0, 0, 0.34);
 }
 
+/* Realistic traveling specular light sheen across the curving paper */
+.book-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.12) 0%,
+    rgba(255, 255, 255, 0.06) 14%,
+    transparent 38%,
+    rgba(0, 0, 0, 0.03) 100%
+  );
+}
+
+.book-face-back::after {
+  background: linear-gradient(
+    270deg,
+    rgba(0, 0, 0, 0.12) 0%,
+    rgba(255, 255, 255, 0.06) 14%,
+    transparent 38%,
+    rgba(0, 0, 0, 0.03) 100%
+  );
+}
+
+/* Subtle interactive corner-peel curl on hover */
+.book-curl-hint {
+  position: absolute;
+  bottom: 0;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+  transition: width 0.22s ease, height 0.22s ease, opacity 0.22s ease;
+  opacity: 0.45;
+}
+
+.book-curl-right {
+  right: 0;
+  background: linear-gradient(135deg, transparent 50%, color-mix(in srgb, var(--accent-amber) 24%, var(--surface-soft)) 50%);
+  border-top-left-radius: 6px;
+}
+
+.book-curl-left {
+  left: 0;
+  background: linear-gradient(225deg, transparent 50%, color-mix(in srgb, var(--accent-amber) 24%, var(--surface-soft)) 50%);
+  border-top-right-radius: 6px;
+}
+
+.book-face:hover .book-curl-hint {
+  width: 38px;
+  height: 38px;
+  opacity: 0.85;
+}
+
+/* Hardcover binding spine band & embossed cover styling */
 .book-cover {
   background: var(--surface-paper);
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent-amber) 12%, transparent) 0%,
+    transparent 45%,
+    rgba(0, 0, 0, 0.08) 100%
+  );
   color: var(--ink-primary);
-  padding: 22px;
+  padding: 20px 22px 20px 30px;
   display: flex;
-  cursor: var(--cursor-origami-pointer, pointer);
+}
+
+.book-face-back.book-cover {
+  padding: 20px 30px 20px 22px;
+}
+
+.book-spine-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 18px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent-amber) 36%, var(--surface-paper)) 0%,
+    rgba(0, 0, 0, 0.16) 58%,
+    rgba(255, 255, 255, 0.12) 78%,
+    transparent 100%
+  );
+  border-right: 1px solid var(--border-warm);
+  pointer-events: none;
+}
+
+.book-spine-band-right {
+  left: auto;
+  right: 0;
+  border-right: none;
+  border-left: 1px solid var(--border-warm);
+  background: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--accent-amber) 36%, var(--surface-paper)) 0%,
+    rgba(0, 0, 0, 0.16) 58%,
+    rgba(255, 255, 255, 0.12) 78%,
+    transparent 100%
+  );
 }
 
 .book-cover-frame {
+  position: relative;
   flex: 1;
-  border: 1.5px solid var(--accent-amber);
-  border-radius: 10px;
-  padding: 28px 24px;
+  border: 1.5px solid color-mix(in srgb, var(--accent-amber) 72%, transparent);
+  border-radius: 6px;
+  padding: 28px 22px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 12px;
-  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--accent-amber) 14%, transparent), transparent 72%);
+  gap: 14px;
+  box-shadow: inset 0 0 0 4px var(--surface-paper), inset 0 0 0 5px color-mix(in srgb, var(--accent-amber) 32%, transparent);
 }
 
-.book-cover-emblem {
-  width: 136px;
+/* Classic stationery gold/accent corner ornaments */
+.book-corner {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-color: var(--accent-amber);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.book-corner.tl { top: 8px; left: 8px; border-width: 2px 0 0 2px; }
+.book-corner.tr { top: 8px; right: 8px; border-width: 2px 2px 0 0; }
+.book-corner.bl { bottom: 8px; left: 8px; border-width: 0 0 2px 2px; }
+.book-corner.br { bottom: 8px; right: 8px; border-width: 0 2px 2px 0; }
+
+/* Front Cover Orbital Paper Wing Emblem */
+.book-cover-logo {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 44px 14px 16px;
   margin: 6px 0;
 }
 
 .book-cover-title {
+  position: relative;
+  z-index: 1;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 34px;
-  margin: 0;
-  color: var(--ink-heading);
+  font-size: 30px;
+  font-weight: 600;
   letter-spacing: 0.02em;
+  color: var(--ink-heading);
 }
+
+.book-cover-orbit-back,
+.book-cover-orbit-front {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.book-cover-orbit-back { z-index: 0; }
+.book-cover-orbit-front { z-index: 2; }
 
 .book-cover-sub {
   margin: 0;
@@ -1424,10 +1601,10 @@ button:disabled {
 
 .book-cover-rule {
   width: 68px;
-  height: 2px;
+  height: 1.5px;
   background: var(--accent-amber);
-  opacity: 0.7;
-  margin: 6px 0;
+  opacity: 0.72;
+  margin: 4px 0;
 }
 
 .book-cover-hint {
@@ -1437,21 +1614,34 @@ button:disabled {
   letter-spacing: 0.04em;
 }
 
+/* Interior Pages — generous calm whitespace + delicate gliding Paper Wing watermark */
 .book-page {
   background: var(--surface-paper);
   color: var(--ink-primary);
-  padding: 24px 26px 20px;
+  padding: 30px 32px 26px;
   display: flex;
   flex-direction: column;
 }
 
+.book-watermark {
+  position: absolute;
+  bottom: 24px;
+  right: 18px;
+  width: 210px;
+  height: 105px;
+  opacity: 0.085;
+  pointer-events: none;
+}
+
 .book-page-head {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: space-between;
   align-items: center;
   border-bottom: 1px solid var(--border-warm);
-  padding-bottom: 8px;
-  margin-bottom: 12px;
+  padding-bottom: 9px;
+  margin-bottom: 18px;
 }
 
 .book-page-num {
@@ -1462,35 +1652,33 @@ button:disabled {
 }
 
 .book-h3 {
+  position: relative;
+  z-index: 1;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 20px;
-  margin: 0 0 8px;
+  font-size: 21px;
+  margin: 0 0 14px;
   color: var(--ink-heading);
 }
 
-.book-origami-svg {
-  width: 112px;
-  height: 58px;
-  margin: 2px auto 10px;
-  display: block;
-  flex-shrink: 0;
-}
-
 .book-p {
-  margin: 0 0 10px;
-  font-size: 12.5px;
-  line-height: 1.5;
+  position: relative;
+  z-index: 1;
+  margin: 0 0 14px;
+  font-size: 12.8px;
+  line-height: 1.58;
   color: var(--ink-muted);
 }
 
 .book-list {
+  position: relative;
+  z-index: 1;
   margin: 0;
   padding-left: 16px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  font-size: 12.2px;
-  line-height: 1.44;
+  gap: 10px;
+  font-size: 12.4px;
+  line-height: 1.5;
   color: var(--ink-primary);
 }
 
@@ -1507,12 +1695,14 @@ button:disabled {
 }
 
 .book-toc {
+  position: relative;
+  z-index: 1;
   list-style: none;
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 9px;
 }
 
 .book-toc-btn {
@@ -1520,11 +1710,11 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 7px 10px;
+  padding: 9px 12px;
   border-radius: 8px;
   background: var(--surface-soft);
   color: var(--ink-primary);
-  font-size: 12.5px;
+  font-size: 12.6px;
   font-weight: 600;
   border: 1px solid transparent;
 }
@@ -1539,13 +1729,17 @@ button:disabled {
 }
 
 .book-foot-note {
+  position: relative;
+  z-index: 1;
   margin: auto 0 0;
-  font-size: 11.2px;
+  font-size: 11.4px;
   color: var(--ink-muted);
   font-style: italic;
 }
 
 .book-colophon-body {
+  position: relative;
+  z-index: 1;
   flex: 1;
   display: flex;
   flex-direction: column;
