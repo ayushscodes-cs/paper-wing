@@ -71,6 +71,7 @@ function isAllowedAppOrigin(url: string): boolean {
 }
 
 function createWindow(): BrowserWindow {
+  const iconPath = path.join(__dirname, '../build/icon.png');
   const win = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -78,6 +79,7 @@ function createWindow(): BrowserWindow {
     minHeight: 680,
     backgroundColor: '#1b1824',
     title: 'Paper Wing — Hands-Free Dusk Flight',
+    icon: fs.existsSync(iconPath) ? iconPath : undefined,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

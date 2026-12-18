@@ -7,14 +7,70 @@
   "scripts": {
     "dev": "npm run build:electron && concurrently -k -n vite,electron \"npm run dev:vite\" \"wait-on http://localhost:5173 && electron .\"",
     "dev:vite": "vite",
+    "build:icon": "node scripts/generate-icon.mjs",
     "build:electron": "node scripts/build-electron.mjs",
     "build:renderer": "vite build",
     "build": "npm run typecheck && npm run build:electron && npm run build:renderer",
+    "package:win": "npm run build && electron-builder --win --x64",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "sample:update": "node scripts/use-latest-probe-as-sample.mjs",
     "start": "npm run build && electron ."
+  },
+  "build": {
+    "appId": "com.ayushscodes.paperwing",
+    "productName": "Paper Wing",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "build/icon.png",
+      "!dist-electron/**/*.map",
+      "!**/.env",
+      "!probe-recordings/**",
+      "!tests/**"
+    ],
+    "asarUnpack": [
+      "node_modules/koffi/**"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Paper-Wing-${version}-win-x64.exe",
+      "extraResources": [
+        {
+          "from": "node_modules/@smartspectra/node-sdk-win32-${arch}/",
+          "to": "smartspectra/"
+        }
+      ]
+    },
+    "mac": {
+      "extraResources": [
+        {
+          "from": "node_modules/@smartspectra/node-sdk-darwin-${arch}/",
+          "to": "smartspectra/"
+        }
+      ]
+    },
+    "linux": {
+      "extraResources": [
+        {
+          "from": "node_modules/@smartspectra/node-sdk-linux-${arch}/",
+          "to": "smartspectra/"
+        }
+      ]
+    }
   },
   "dependencies": {
     "@smartspectra/node-sdk": "^3.5.0",
@@ -31,6 +87,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "electron": "^34.3.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.1",
     "typescript": "^5.8.2",
     "vite": "^6.2.1",
