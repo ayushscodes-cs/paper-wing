@@ -691,8 +691,7 @@ button:disabled {
 }
 
 .hud-stat {
-  background: rgba(24, 18, 34, 0.56);
-  backdrop-filter: blur(8px);
+  background: rgba(16, 18, 30, 0.78);
   color: #fff2df;
   padding: 6px 12px;
   border-radius: 999px;
@@ -702,8 +701,7 @@ button:disabled {
 }
 
 .hud-btn {
-  background: rgba(24, 18, 34, 0.65);
-  backdrop-filter: blur(8px);
+  background: rgba(16, 18, 30, 0.82);
   color: #fff2df;
   border: 1px solid rgba(255, 224, 186, 0.24);
   padding: 7px 13px;
@@ -856,8 +854,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: rgba(24, 18, 34, 0.62);
-  backdrop-filter: blur(10px);
+  background: rgba(16, 18, 30, 0.82);
   color: #fff3e2;
   padding: 9px 18px;
   border-radius: 999px;
@@ -1296,8 +1293,7 @@ button:disabled {
 }
 
 .handsfree-proof-pill {
-  background: rgba(24, 18, 34, 0.72);
-  backdrop-filter: blur(8px);
+  background: rgba(16, 18, 30, 0.82);
   color: var(--accent-amber-deep);
   border: 1px solid var(--border-card);
   padding: 3px 10px;

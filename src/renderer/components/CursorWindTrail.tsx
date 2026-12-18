@@ -1,13 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 
 const MAX_POINTS = 18;
+const IDLE_SLEEP_MS = 1600;
 
 /**
  * Lightweight, zero-allocation 2D canvas overlay that draws a delicate,
- * theme-matched wind silk ribbon behind the origami pointer cursor:
- * - While hovering still, emits a gentle undulating 22px breeze behind the glider tail.
- * - While moving, smoothly elongates into a sweeping velocity trail.
- * - Sleeps completely (0% CPU) when the pointer leaves the window.
+ * theme-matched wind silk ribbon behind the origami pointer cursor.
+ * - Caches theme accent via MutationObserver (zero getComputedStyle inside rAF).
+ * - Emits a gentle ambient breeze when recently moved, then fades out & sleeps at 0% CPU/GPU
+ *   after 1.6s of inactivity so hands-free flight has zero 2D canvas compositing overhead.
  */
 export const CursorWindTrail: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -24,17 +25,25 @@ export const CursorWindTrail: React.FC = () => {
     let count = 0;
     let rafId: number | null = null;
     let lastMs = 0;
+    let lastMoveMs = 0;
     let curX = -999;
     let curY = -999;
     let lastStampX = -999;
     let lastStampY = -999;
     let pointerInside = false;
 
+    const readAccent = () =>
+      getComputedStyle(document.documentElement).getPropertyValue('--accent-amber-deep').trim() || '#e6b86a';
+    let cachedAccent = readAccent();
+
+    const themeObs = new MutationObserver(() => {
+      cachedAccent = readAccent();
+    });
+    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ui-theme'] });
+
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.floor(window.innerWidth * dpr);
-      canvas.height = Math.floor(window.innerHeight * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
     };
     resize();
 
@@ -42,9 +51,8 @@ export const CursorWindTrail: React.FC = () => {
       const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastMs) / 1000));
       lastMs = nowMs;
 
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Age existing movement trail points and compact in-place
       let write = 0;
       for (let i = 0; i < count; i++) {
         const nextAge = age[i] + dt * 3.4;
@@ -57,13 +65,9 @@ export const CursorWindTrail: React.FC = () => {
       }
       count = write;
 
-      const accent =
-        getComputedStyle(document.documentElement).getPropertyValue('--accent-amber-deep').trim() || '#e6b86a';
-
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      // 1. Movement-elongated sweeping wind ribbon
       if (count >= 2) {
         for (let i = 1; i < count; i++) {
           const life = 1 - age[i];
@@ -74,7 +78,7 @@ export const CursorWindTrail: React.FC = () => {
           ctx.beginPath();
           ctx.moveTo(px[i - 1], py[i - 1]);
           ctx.lineTo(px[i], py[i]);
-          ctx.strokeStyle = accent;
+          ctx.strokeStyle = cachedAccent;
           ctx.globalAlpha = alpha;
           ctx.lineWidth = 0.6 + progress * 2.2;
           ctx.stroke();
@@ -86,8 +90,10 @@ export const CursorWindTrail: React.FC = () => {
         }
       }
 
-      // 2. Subtle continuous ambient wind wisps flowing behind the resting glider tail (+45 deg)
-      if (pointerInside && curX > -100) {
+      const idleMs = nowMs - lastMoveMs;
+      const idleFade = pointerInside && idleMs < IDLE_SLEEP_MS ? Math.max(0, 1 - Math.max(0, idleMs - 900) / 700) : 0;
+
+      if (idleFade > 0.02 && curX > -100) {
         const t = nowMs * 0.0048;
         const segments = 6;
         let prevX = curX;
@@ -97,15 +103,14 @@ export const CursorWindTrail: React.FC = () => {
           const u = s / segments;
           const dist = u * 22;
           const wave = Math.sin(t - s * 0.85) * (1.2 + u * 2.1);
-          // Flow back-right (+0.707, +0.707) with perpendicular gentle sine ripple (-0.707, +0.707)
           const nx = curX + dist * 0.707 - wave * 0.707;
           const ny = curY + dist * 0.707 + wave * 0.707;
-          const fade = (1 - u) * 0.48;
+          const fade = (1 - u) * 0.48 * idleFade;
 
           ctx.beginPath();
           ctx.moveTo(prevX, prevY);
           ctx.lineTo(nx, ny);
-          ctx.strokeStyle = accent;
+          ctx.strokeStyle = cachedAccent;
           ctx.globalAlpha = fade;
           ctx.lineWidth = (1 - u * 0.75) * 1.65;
           ctx.stroke();
@@ -122,7 +127,7 @@ export const CursorWindTrail: React.FC = () => {
 
       ctx.globalAlpha = 1;
 
-      if (pointerInside || count > 0) {
+      if (idleFade > 0.02 || count > 0) {
         rafId = requestAnimationFrame(draw);
       } else {
         rafId = null;
@@ -138,6 +143,7 @@ export const CursorWindTrail: React.FC = () => {
 
     const onMove = (e: PointerEvent) => {
       pointerInside = true;
+      lastMoveMs = performance.now();
       const x = e.clientX + 12;
       const y = e.clientY + 12;
       curX = x;
@@ -174,6 +180,7 @@ export const CursorWindTrail: React.FC = () => {
     window.addEventListener('blur', onLeave);
     window.addEventListener('resize', resize);
     return () => {
+      themeObs.disconnect();
       window.removeEventListener('pointermove', onMove);
       document.removeEventListener('mouseleave', onLeave);
       window.removeEventListener('blur', onLeave);

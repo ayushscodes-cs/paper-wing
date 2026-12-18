@@ -159,8 +159,8 @@ export class DuskCanyonWorld {
   private sunLight: THREE.DirectionalLight;
   private starsMat!: THREE.PointsMaterial;
   private riverMat!: THREE.MeshStandardMaterial;
-  private ridgeMatNear!: THREE.MeshStandardMaterial;
-  private ridgeMatFar!: THREE.MeshStandardMaterial;
+  private ridgeMatNear!: THREE.MeshLambertMaterial;
+  private ridgeMatFar!: THREE.MeshLambertMaterial;
   private paperMat!: THREE.MeshStandardMaterial;
   private keelMat!: THREE.MeshStandardMaterial;
   private leftTrailMat!: THREE.LineBasicMaterial;
@@ -206,6 +206,7 @@ export class DuskCanyonWorld {
 
   private rafId: number | null = null;
   private lastFrameMs = 0;
+  private smoothDt = 1 / 60;
   private clockSec = 0;
   private latestInput: WorldInputFrame = {
     altitudeTarget: 0.48,
@@ -233,7 +234,8 @@ export class DuskCanyonWorld {
       stencil: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+    // Native 1x pixel ratio with MSAA saves ~36% fragment fill-rate on 125-150% scaled laptop displays
+    this.renderer.setPixelRatio(1);
     this.renderer.setSize(width, height);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
@@ -280,14 +282,12 @@ export class DuskCanyonWorld {
     this.sharedLanternHaloGeo = new THREE.SphereGeometry(0.95, 10, 10);
     this.sharedGlowTex = this.createGlowTexture();
 
-    this.ridgeMatNear = new THREE.MeshStandardMaterial({
+    this.ridgeMatNear = new THREE.MeshLambertMaterial({
       color: 0x3b253c,
-      roughness: 0.92,
       flatShading: true,
     });
-    this.ridgeMatFar = new THREE.MeshStandardMaterial({
+    this.ridgeMatFar = new THREE.MeshLambertMaterial({
       color: 0x291a30,
-      roughness: 0.95,
       flatShading: true,
     });
     for (let i = 0; i < CANYON_SEGMENTS; i++) {
@@ -435,10 +435,12 @@ export class DuskCanyonWorld {
 
   private createCanyonSegment(seed: number): THREE.Group {
     const group = new THREE.Group();
-    const ridgeMatNear = this.ridgeMatNear;
-    const ridgeMatFar = this.ridgeMatFar;
+    // Batch all 12 near peaks + 12 far peaks into 2 InstancedMesh draw calls (cuts 96 draw calls -> 8!)
+    const nearInst = new THREE.InstancedMesh(this.sharedConeNear, this.ridgeMatNear, 12);
+    const farInst = new THREE.InstancedMesh(this.sharedConeFar, this.ridgeMatFar, 12);
+    const dummy = new THREE.Object3D();
 
-    // Build stylized low-poly faceted peaks on both sides of the canyon
+    let idx = 0;
     for (const side of [-1, 1]) {
       for (let i = 0; i < 6; i++) {
         const zLocal = -i * (CANYON_SEGMENT_LENGTH / 6);
@@ -446,22 +448,26 @@ export class DuskCanyonWorld {
         const peakH = 15 + Math.abs(hash) * 20;
         const radius = 14 + Math.abs(Math.cos(seed + i * 2.1)) * 9;
 
-        const cone = new THREE.Mesh(this.sharedConeNear, ridgeMatNear);
-        cone.scale.set(radius, peakH, radius);
-        cone.position.set(side * (23 + Math.abs(hash) * 8), peakH * 0.42 - 2, zLocal);
-        cone.rotation.y = hash * Math.PI;
-        group.add(cone);
+        dummy.position.set(side * (23 + Math.abs(hash) * 8), peakH * 0.42 - 2, zLocal);
+        dummy.rotation.set(0, hash * Math.PI, 0);
+        dummy.scale.set(radius, peakH, radius);
+        dummy.updateMatrix();
+        nearInst.setMatrixAt(idx, dummy.matrix);
 
-        // Outer silhouette ridge behind it
         const farH = peakH + 14;
         const farRadius = radius * 1.4;
-        const farCone = new THREE.Mesh(this.sharedConeFar, ridgeMatFar);
-        farCone.scale.set(farRadius, farH, farRadius);
-        farCone.position.set(side * (42 + Math.abs(hash) * 14), farH * 0.42 - 2, zLocal - 6);
-        farCone.rotation.y = -hash * Math.PI;
-        group.add(farCone);
+        dummy.position.set(side * (42 + Math.abs(hash) * 14), farH * 0.42 - 2, zLocal - 6);
+        dummy.rotation.set(0, -hash * Math.PI, 0);
+        dummy.scale.set(farRadius, farH, farRadius);
+        dummy.updateMatrix();
+        farInst.setMatrixAt(idx, dummy.matrix);
+
+        idx++;
       }
     }
+    nearInst.instanceMatrix.needsUpdate = true;
+    farInst.instanceMatrix.needsUpdate = true;
+    group.add(nearInst, farInst);
 
     return group;
   }
@@ -748,11 +754,13 @@ export class DuskCanyonWorld {
     if (this.rafId !== null) return;
     this.lastFrameMs = performance.now();
     const loop = (nowMs: number) => {
-      const dt = Math.min(0.04, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
+      const rawDt = Math.min(0.04, Math.max(0.004, (nowMs - this.lastFrameMs) / 1000));
       this.lastFrameMs = nowMs;
+      // Smooth minor Windows OS scheduler dt jitter for butter-smooth canyon motion
+      this.smoothDt = this.smoothDt * 0.72 + rawDt * 0.28;
       if (!this.paused) {
-        this.callbacks.onBeforeFrame?.(dt, nowMs);
-        this.step(dt);
+        this.callbacks.onBeforeFrame?.(this.smoothDt, nowMs);
+        this.step(this.smoothDt);
       }
       this.renderer.render(this.scene, this.camera);
       this.rafId = requestAnimationFrame(loop);
