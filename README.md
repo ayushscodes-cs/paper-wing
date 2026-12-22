@@ -4,13 +4,30 @@
 
 Built for the **Presage SmartSpectra SDK Challenge: Round Two** using Electron 34, Three.js, TypeScript, React 19, Web Audio API, and `@smartspectra/node-sdk@3.5.0`.
 
+<p align="center">
+  <img src="docs/screenshots/01_breath_and_smile.gif" alt="Paper Wing Live Amber Dusk Flight" width="49%" />
+  <img src="docs/screenshots/04_sunlit_day_flight.gif" alt="Paper Wing Sunlit Day Flight" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/02_landing_postcard.gif" alt="River Touchdown into Keepsake Postcard" width="49%" />
+  <img src="docs/screenshots/03_field_guide_and_themes.gif" alt="Interactive 3D Origami Field Guide" width="49%" />
+</p>
+
+| Amber Dusk (Live 30 FPS) | Sunlit Day (Live 26 FPS) | Moonlit Night (Zero-Key Replay) |
+| :---: | :---: | :---: |
+| ![Amber Dusk Live](docs/screenshots/shot_02_amber_dusk_live.png) | ![Sunlit Day Live](docs/screenshots/shot_03_sunlit_day_live.png) | ![Moonlit Night Replay](docs/screenshots/shot_04_moonlit_night_replay.png) |
+
+| Privacy Consent Gate | Keepsake Breath Postcard (`100% HANDS-FREE`) | Live Studio Settings |
+| :---: | :---: | :---: |
+| ![Consent Welcome](docs/screenshots/shot_01_consent_welcome.png) | ![Keepsake Postcard](docs/screenshots/shot_05_keepsake_postcard.png) | ![Live Studio Settings](docs/screenshots/shot_07_live_studio_settings.png) |
+
 ---
 
 ## Try Paper Wing in 10 Seconds (No API Key or Webcam Required)
 
 You can test the full 3D canyon flight driven by a **real 65.9-second 30 FPS recorded SmartSpectra SDK session** (`src/assets/sample-flight.jsonl`, captured on a Windows 11 laptop) without an API key or webcam:
 
-1. **Prebuilt Windows Release (1-Click):** Download `Paper-Wing-0.1.0-win-x64.exe` from the GitHub Release and double-click it — no Node.js or installation required *(note: as a zero-install portable executable, first launch unpacks the native SmartSpectra runtime in ~5–8 seconds)*.
+1. **Prebuilt Windows Release (1-Click):** Download `Paper-Wing-0.1.0-win-x64.exe` from the [GitHub Release (`v0.1.0`)](https://github.com/ayushscodes-cs/paper-wing/releases/latest) and double-click it — no Node.js or installation required *(note: as a zero-install portable executable, first launch unpacks the native SmartSpectra runtime in ~5–8 seconds)*.
 2. **Or from source:**
    ```bash
    npm install

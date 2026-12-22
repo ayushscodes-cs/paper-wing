@@ -9,3 +9,5 @@ out/
 .DS_Store
 Thumbs.db
 probe-recordings/
+video_assets/
+remotion-demo/
