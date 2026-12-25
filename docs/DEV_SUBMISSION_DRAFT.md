@@ -17,14 +17,17 @@ The app also includes three sky atmospheres, eight frosted-glass UI themes, five
 
 ## Demo
 
-{% youtube REPLACE_WITH_NEW_YOUTUBE_ID %}
+{% youtube FBYokPYu5gA %}
 
 *The demo intentionally keeps `Mirror: Blurred` enabled for personal privacy while streaming live 28–31 FPS SmartSpectra metrics; judges running the app locally can switch to `Mirror: Clear` anytime.*
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/ayushscodes-cs/paper-wing/master/docs/screenshots/01_breath_and_smile.gif" alt="Live Amber Dusk Flight" width="49%" />
-  <img src="https://raw.githubusercontent.com/ayushscodes-cs/paper-wing/master/docs/screenshots/04_sunlit_day_flight.gif" alt="Sunlit Day Flight" width="49%" />
-</p>
+| Live Amber Dusk Flight | Sunlit Day Flight |
+| :---: | :---: |
+| ![Live Amber Dusk Flight](https://raw.githubusercontent.com/ayushscodes-cs/paper-wing/master/docs/screenshots/01_breath_and_smile.gif) | ![Sunlit Day Flight](https://raw.githubusercontent.com/ayushscodes-cs/paper-wing/master/docs/screenshots/04_sunlit_day_flight.gif) |
+
+| River Touchdown into Keepsake Postcard | Interactive 3D Origami Field Guide |
+| :---: | :---: |
+| ![River Touchdown into Keepsake Postcard](https://raw.githubusercontent.com/ayushscodes-cs/paper-wing/master/docs/screenshots/02_landing_postcard.gif) | ![Interactive 3D Origami Field Guide](https://raw.githubusercontent.com/ayushscodes-cs/paper-wing/master/docs/screenshots/03_field_guide_and_themes.gif) |
 
 ![Keepsake Flight Postcard](https://raw.githubusercontent.com/ayushscodes-cs/paper-wing/master/docs/screenshots/shot_05_keepsake_postcard.png)
 
