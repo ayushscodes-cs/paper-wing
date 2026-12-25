@@ -249,6 +249,18 @@ function registerIpcHandlers(): void {
     if (fs.existsSync(keyFile)) fs.unlinkSync(keyFile);
     const postcardsFile = getPostcardsPath();
     if (fs.existsSync(postcardsFile)) fs.unlinkSync(postcardsFile);
+    const userRecordingsDir = path.join(app.getPath('userData'), 'probe-recordings');
+    if (fs.existsSync(userRecordingsDir)) {
+      for (const entry of fs.readdirSync(userRecordingsDir)) {
+        if (entry.endsWith('.jsonl')) {
+          try {
+            fs.unlinkSync(path.join(userRecordingsDir, entry));
+          } catch {
+            // Ignore missing/locked recording files
+          }
+        }
+      }
+    }
     return { ok: true };
   });
 }

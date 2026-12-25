@@ -49,6 +49,11 @@ export const PostcardRackModal: React.FC<PostcardRackModalProps> = ({ onClose, o
 
   const handleWipeAll = async () => {
     await window.paperWing.deleteAllLocalData();
+    try {
+      localStorage.removeItem('paperwing:prefs');
+    } catch {
+      // Ignore storage errors
+    }
     setCards([]);
     setConfirmWipe(false);
     onDataWiped();
@@ -113,7 +118,8 @@ export const PostcardRackModal: React.FC<PostcardRackModalProps> = ({ onClose, o
           ) : (
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <span style={{ fontSize: 12.5, color: '#8f2929' }}>
-                Erase all saved postcards and any app-stored keychain key? (Your .env file is untouched.)
+                Erase all saved postcards, preferences, saved probe recordings, and any app-stored keychain key? (Your
+                .env file is untouched.)
               </span>
               <button type="button" className="btn-stop" onClick={handleWipeAll}>
                 Yes, Delete Everything

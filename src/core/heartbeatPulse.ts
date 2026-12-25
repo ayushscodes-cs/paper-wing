@@ -54,8 +54,8 @@ export class HeartbeatPulseDetector {
     }
   }
 
-  pushArterialSample(value: number, tMs: number): boolean {
-    if (!Number.isFinite(value)) return false;
+  pushArterialSample(value: number, stable: boolean, tMs: number): boolean {
+    if (!stable || this.pulseBpm === null || !Number.isFinite(value)) return false;
     const slope = value - this.prevArterial;
     let beat = false;
 

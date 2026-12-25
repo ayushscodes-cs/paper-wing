@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Paper Wing — A hands-free dusk flight world steered by your breath, head tilt, and smile, powered by Presage SmartSpectra SDK v3.5.0.",
   "main": "dist-electron/main.cjs",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "dev": "npm run build:electron && concurrently -k -n vite,electron \"npm run dev:vite\" \"wait-on http://localhost:5173 && electron .\"",

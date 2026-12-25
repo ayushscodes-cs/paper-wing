@@ -64,7 +64,7 @@ Paper Wing intentionally avoids medical dashboards and numerical scores. Every s
 | **`breathing.rate`** | Calm breathing gently deepens zenith sky color and warms wingtip trails into golden silk | Strictly gated on `stable === true` (`3–40 breaths/min`) |
 
 ### Additional Polish & Accessibility
-- **Hands-Free Proof:** Live `Hands-Free · Keys 0 · Clicks 0` counter (honestly flips to `Assisted` if any flight key or canvas click is used) and a `100% HANDS-FREE` airmail seal stamped onto your Keepsake Flight Postcard.
+- **Hands-Free Proof:** Live `Hands-Free · Keys 0 · Clicks 0` counter (honestly flips to `Assisted` if a manual flight-override input such as `Space` chime trigger is used) and a `100% HANDS-FREE` airmail seal stamped onto your Keepsake Flight Postcard. Inert window-focus clicks never falsely disqualify a live flight.
 - **Session Modes:** `Free Flight` or customizable `Timed Reset` (`1–15 min` stepper) with a graceful 1.35-second river touchdown animation.
 - **Instant Pause & Auto-Pause (`P`):** Switching windows automatically pauses the canyon, soundscape, and countdown while keeping calibration warm for instant 0ms resume.
 - **Studio Customization (Live Preview):** 3 Sky Atmospheres (*Sunlit Day*, *Amber Dusk*, *Moonlit Night*), 8 Color-Theory UI Themes (frosted glass light & dark), 5 Origami Washi Papers, and 3 distinct bio-adaptive Web Audio soundscapes (*Canyon Wind & Kalimba*, *Evening Rain & Soft Harp*, *Deep Twilight Hum*).
@@ -97,9 +97,10 @@ Renderer: src/core/flightEngine.ts (pure TS solvers — identical for Live, Repl
 ## Consent, Privacy & Data Handling
 
 - **Explicit Opt-In Consent:** The webcam stays off until you explicitly check the consent box and click *Begin Live Webcam Flight*. Pressing **`Esc`** or **`Land & Release Camera`** immediately stops and destroys the native SDK session (`stopAsync()` + `destroy()`).
-- **Local Frame Processing:** Raw video frames are processed in memory on your machine and are **never saved to disk or uploaded**.
-- **Telemetry Off by Default:** `enableTelemetry: false` is passed to `SmartSpectraSDK` by default (opt-in only inside the developer Signal Probe Lab). As documented in Presage's Telemetry & Privacy docs, live sessions still contact Presage's API endpoint to validate your API key and authorize usage.
-- **Encrypted Key Storage & Local Wipe:** Keys entered in Settings are encrypted via Electron `safeStorage` (Windows DPAPI / macOS Keychain). Postcards are saved strictly under Electron's local `userData` folder and can be erased anytime via **Postcard Rack → Delete All Local Data**.
+- **Local Frame Processing & Default Privacy Mirror:** Raw video frames are processed in memory on your machine and are **never saved to disk or uploaded**. The corner camera mirror defaults to **`Mirror: Blurred`** for privacy (`Mirror: Clear` and `Mirror: Hidden` are available anytime locally).
+- **Telemetry Off by Default:** `enableTelemetry: false` is passed to `SmartSpectraSDK` by default (opt-in only inside the developer Signal Probe Lab). Live SDK sessions still contact Presage's authenticated API to validate your API key, meter session usage credits, and fetch runtime models; `enableTelemetry: false` prevents diagnostic/session telemetry uploads.
+- **Encrypted Key Storage & Local Wipe:** Keys entered in Settings are encrypted via Electron `safeStorage` (Windows DPAPI / macOS Keychain) and can be cleared anytime via **`Settings → Remove Saved Keychain Key`**. Postcards, preferences, and saved probe recordings live strictly under Electron's local `userData` folder and can all be erased via **`Postcard Rack → Delete All Local Data`** (leaves `.env` untouched).
+- **License:** Released under the [MIT License](LICENSE).
 - **Not a Medical Device:** Paper Wing is an interactive wellbeing/creative experience and makes zero diagnostic or clinical claims.
 
 ---

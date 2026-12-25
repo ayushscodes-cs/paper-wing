@@ -194,9 +194,10 @@ describe('HeartbeatPulseDetector — Stale Expiry, Bounds & Decay', () => {
 
   it('decays beatGlow smoothly toward 0 after a heartbeat peak', () => {
     const hb = new HeartbeatPulseDetector();
-    hb.pushArterialSample(0.1, 0);
-    hb.pushArterialSample(0.6, 100);
-    expect(hb.pushArterialSample(0.3, 200)).toBe(true);
+    hb.pushPulseRate(72, true, 0);
+    hb.pushArterialSample(0.1, true, 0);
+    hb.pushArterialSample(0.6, true, 100);
+    expect(hb.pushArterialSample(0.3, true, 200)).toBe(true);
     expect(hb.getState().beatGlow).toBe(1);
     const afterHalfSec = hb.tick(0.5, 700);
     expect(afterHalfSec.beatGlow).toBeLessThan(0.2);

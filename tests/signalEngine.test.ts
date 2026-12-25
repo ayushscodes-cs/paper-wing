@@ -108,22 +108,22 @@ describe('HeartbeatPulseDetector', () => {
     const hb = new HeartbeatPulseDetector();
     hb.pushPulseRate(88, false, 1000);
     expect(hb.getState().pulseBpm).toBeNull();
+    expect(hb.pushArterialSample(0.8, true, 1200)).toBe(false);
     hb.pushPulseRate(72, true, 2000);
     expect(hb.getState().pulseBpm).toBe(72);
+    expect(hb.pushArterialSample(0.8, false, 2100)).toBe(false);
 
     // Feed 3 synthetic heartbeats at 60 bpm (1000ms apart)
     const wave = [0, 0.3, 0.8, 0.4, -0.2, -0.4, 0, 0.4, 0.9, 0.3, -0.3, 0, 0.5, 0.85, 0.2];
-    wave.forEach((v, idx) => hb.pushArterialSample(v, idx * 200));
+    wave.forEach((v, idx) => hb.pushArterialSample(v, true, 2200 + idx * 200));
     expect(hb.getState().beatCount).toBe(3);
   });
 });
 
 describe('PaperWingSignalEngine — Real 156s 30fps Webcam Replay', () => {
   it('replays real recorded SmartSpectra JSONL without NaNs and detects breaths, smiles, steering, and stable pulse', () => {
-    const probePath = path.resolve(process.cwd(), 'probe-recordings/probe-2026-12-13T16-51-50.jsonl');
-    if (!fs.existsSync(probePath)) {
-      return; // Skip gracefully in CI if local probe file is gitignored
-    }
+    const probePath = path.resolve(process.cwd(), 'tests/fixtures/real-156s-session.jsonl');
+    expect(fs.existsSync(probePath)).toBe(true);
     const lines = fs
       .readFileSync(probePath, 'utf-8')
       .trim()

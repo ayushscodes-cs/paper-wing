@@ -108,7 +108,7 @@ export class PaperWingSignalEngine {
       this.vitalDetector.pushPulseRate(pr.value, pr.stable, tMs);
     }
     for (const art of pkt.arterialTrace) {
-      this.vitalDetector.pushArterialSample(art.value, tMs);
+      this.vitalDetector.pushArterialSample(art.value, art.stable, tMs);
     }
 
     const breath = this.breathSolver.getState();
