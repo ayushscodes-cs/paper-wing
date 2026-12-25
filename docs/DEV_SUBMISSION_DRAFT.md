@@ -3,7 +3,10 @@ title: "Paper Wing — Fly Through Twilight Canyons Using Only Your Breath, Head
 published: false
 description: "A 100% hands-free 3D origami flight world built with Electron 34, Three.js, and @smartspectra/node-sdk v3.5.0."
 tags: presagechallenge, devchallenge, typescript, threejs
+cover_image: https://dev-to-uploads.s3.us-east-2.amazonaws.com/uploads/articles/czx4zgmvunn687gx3cu2.png
 ---
+
+*This is a submission for the [Presage SmartSpectra SDK Challenge: Round Two](https://dev.to/challenges/presage-2026-12-09)*
 
 ## What I Built
 
@@ -85,6 +88,7 @@ Key deep-links:
 - [`src/main/bootstrap.ts`](https://github.com/ayushscodes-cs/paper-wing/blob/master/src/main/bootstrap.ts) — packaged Windows DLL search path bootstrapping for `smartspectra_capi.dll`
 - [`src/core/breathThermal.ts`](https://github.com/ayushscodes-cs/paper-wing/blob/master/src/core/breathThermal.ts) — zero-GC typed ring buffer (`p10..p90`) with `<40` posture-spike gating
 - [`src/core/landmarks.ts`](https://github.com/ayushscodes-cs/paper-wing/blob/master/src/core/landmarks.ts) — 478-point roll, yaw, and 6-point Eye Aspect Ratio (EAR) geometry
+- [`docs/VALIDATION.md`](https://github.com/ayushscodes-cs/paper-wing/blob/master/docs/VALIDATION.md) — 6 real hardware findings and raw `p10/median/p90` tables across `8,849` + `1,943` real SmartSpectra packets
 
 | SmartSpectra Signal | In-World Response | Engineering Safeguard |
 | :--- | :--- | :--- |
